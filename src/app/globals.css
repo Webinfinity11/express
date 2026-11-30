@@ -499,6 +499,8 @@ body .category-card span{font-family:var(--font)!important;font-weight:700;color
 .variant-pill:hover,.variant-pill.active{border-color:var(--orange);color:var(--orange)}
 .variant-swatch.out,.variant-pill.out{opacity:.4;text-decoration:line-through}
 .inline-out{display:inline-flex;align-items:center;gap:6px;color:#c8352c;font-size:13px}
+.inline-green.out{color:#c8352c}
+.add-cart:disabled{background:#c9c9c9;cursor:not-allowed;transform:none}
 .cart-item-variant{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
 /* ადმინიდან შექმნილი გვერდი */
 .page-body{max-width:820px;margin:44px 0 64px}

@@ -8,6 +8,7 @@ export const common: Record<string, string> = {
   "კალათაში დამატება": "Add to cart",
   "ახალი": "New",
   "მარაგშია": "In stock",
+  "არ არის მარაგში": "Out of stock",
   "{n} ფერი": "{n} colours",
   "რაოდენობის შემცირება": "Decrease quantity",
   "რაოდენობის გაზრდა": "Increase quantity",

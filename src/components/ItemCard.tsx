@@ -36,7 +36,7 @@ export function ItemCard({ p }: { p: Product }) {
         <Link className="item-name" href={href}>
           {p.name}
         </Link>
-        <span className="inline-green">{t("მარაგშია")}</span>
+        <span className={p.inStock ? "inline-green" : "inline-green out"}>{p.inStock ? t("მარაგშია") : t("არ არის მარაგში")}</span>
         <p className="item-extra">
           {[categoryName(p.category), p.variants.length + (p.mainOption ? 1 : 0) > 1 ? t("{n} ფერი", { n: p.variants.length + (p.mainOption ? 1 : 0) }) : p.color].filter(Boolean).join(" · ")}
         </p>
@@ -48,6 +48,7 @@ export function ItemCard({ p }: { p: Product }) {
           <button
             className={`add-cart${added ? " added" : ""}`}
             aria-label={t("{name} — კალათაში დამატება", { name: p.name })}
+            disabled={!p.inStock}
             onClick={() => {
               if (!addToCart(p.id)) return;
               setAdded(true);
