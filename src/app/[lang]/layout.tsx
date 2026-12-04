@@ -13,7 +13,7 @@ import { SvgSprite } from "@/components/SvgSprite";
 import { Toast } from "@/components/Toast";
 import { CatalogProvider } from "@/context/CatalogContext";
 import { StoreProvider } from "@/context/StoreContext";
-import { getCatalog } from "@/lib/catalog";
+import { getCatalogNavigation } from "@/lib/catalog";
 import { getContent } from "@/lib/content";
 import { getSeoSettings, resolveSeo } from "@/lib/seo";
 import { LangProvider } from "@/i18n/client";
@@ -49,7 +49,7 @@ export default async function StoreLayout({ children, params }: LayoutProps<"/[l
   if (!isLang(lang)) notFound();
   const t = getT(lang);
   preload("/fonts/FiraGO-Bold.ttf", { as: "font", type: "font/ttf", crossOrigin: "" });
-  const [catalog, content] = await Promise.all([getCatalog(lang), getContent(lang)]);
+  const [catalog, content] = await Promise.all([getCatalogNavigation(lang), getContent(lang)]);
   return (
     <html lang={lang}>
       {/* ბრაუზერის გაფართოებები (მაგ. ColorZilla) body-ს ატრიბუტებს ამატებენ */}

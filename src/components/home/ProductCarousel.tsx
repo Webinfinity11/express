@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ProductCard } from "@/components/ProductCard";
-import type { Product } from "@/lib/data";
+import type { CatalogProduct } from "@/lib/data";
 import { Link, useT } from "@/i18n/client";
 import { Icon } from "../Icon";
 
 // kind: მობილურზე რამდენი ბარათი ჩანს (popular — 6, sale — 4)
-type Props = { id: string; kind?: "popular" | "sale"; title: string; href: string; products: Product[] };
+type Props = { id: string; kind?: "popular" | "sale"; title: string; href: string; products: CatalogProduct[] };
 
 export function ProductCarousel({ id, kind = "popular", title, href, products }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);

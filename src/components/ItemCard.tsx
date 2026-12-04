@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { useCatalog } from "@/context/CatalogContext";
 import { useStore } from "@/context/StoreContext";
-import { discountPercent, gel, productHref, type Product } from "@/lib/data";
+import { discountPercent, gel, productHref, type CatalogProduct } from "@/lib/data";
 import { Link, useT } from "@/i18n/client";
 import { Icon } from "./Icon";
 
-export function ItemCard({ p }: { p: Product }) {
+export function ItemCard({ p }: { p: CatalogProduct }) {
   const { addToCart, isFavorite, toggleFavorite } = useStore();
   const { categoryName } = useCatalog();
   const [added, setAdded] = useState(false);
@@ -27,7 +27,7 @@ export function ItemCard({ p }: { p: Product }) {
         className={`favorite-toggle${on ? " selected" : ""}`}
         aria-label={t("{name} — ფავორიტი", { name: p.name })}
         aria-pressed={on}
-        onClick={() => toggleFavorite(p.id)}
+        onClick={() => toggleFavorite(p.id, p)}
       >
         <Icon name="heart" />
       </button>
@@ -50,7 +50,7 @@ export function ItemCard({ p }: { p: Product }) {
             aria-label={t("{name} — კალათაში დამატება", { name: p.name })}
             disabled={!p.inStock}
             onClick={() => {
-              if (!addToCart(p.id)) return;
+              if (!addToCart(p.id, 1, true, p)) return;
               setAdded(true);
               setTimeout(() => setAdded(false), 950);
             }}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
+import { StoreLoading } from "@/components/StoreLoading";
 import { useStore } from "@/context/StoreContext";
 import { useCatalog } from "@/context/CatalogContext";
 import { CITIES, gel, type City } from "@/lib/data";
@@ -130,6 +131,8 @@ export function CheckoutView({ cardEnabled = false, flittEnabled = false, credoE
       </main>
     );
   }
+
+  if (!store.ready) return <main id="main" className="wrap internal-main cart-page"><StoreLoading /></main>;
 
   if (!entries.length) {
     return (

@@ -1,28 +1,77 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { brands, categories, db, productVariants, products, shippingClasses } from "@/db";
 import { PLACEHOLDER_IMAGE, youtubeId, type Catalog, type Product, type ShipClass } from "@/lib/data";
 import { ensureSchema } from "@/db/ensure";
 import type { Lang } from "@/i18n";
+import { ALL_PRODUCTS_TAG, CATALOG_STRUCTURE_TAG, CATALOG_TAG, productSlugTag, productTag } from "./catalog-tags";
 
 /** ინგლისური ტექსტი, თუ შევსებულია; თორემ ქართული */
 const pick = (lang: Lang, ka: string, en: string | undefined) => (lang === "en" && en?.trim() ? en.trim() : ka);
 
-/** გამოქვეყნებული კატალოგი კლიენტის ფორმატში; ადმინში შენახვისას updateTag("catalog") ანახლებს. */
-export async function getCatalog(lang: Lang = "ka"): Promise<Catalog> {
+async function getStructure() {
   "use cache";
   cacheLife("hours");
-  cacheTag("catalog");
+  cacheTag(CATALOG_STRUCTURE_TAG);
   await ensureSchema();
-
-  const [cats, rows, variants, brandRows, classRows] = await Promise.all([
+  const [cats, brandRows, classRows] = await Promise.all([
     db.select().from(categories).orderBy(asc(categories.sortOrder), asc(categories.id)),
-    db.select().from(products).where(eq(products.published, true)).orderBy(asc(products.sortOrder), asc(products.id)),
-    db.select().from(productVariants).orderBy(asc(productVariants.sortOrder), asc(productVariants.id)),
     db.select().from(brands).orderBy(asc(brands.sortOrder), asc(brands.id)),
     db.select().from(shippingClasses),
   ]);
+  return { cats, brandRows, classRows };
+}
+
+/** Full catalog for list pages and bounded API responses, never the shared layout. */
+export async function getCatalog(lang: Lang = "ka"): Promise<Catalog> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG);
+  await ensureSchema();
+  const [structure, rows, variants] = await Promise.all([
+    getStructure(),
+    db.select().from(products).where(eq(products.published, true)).orderBy(asc(products.sortOrder), asc(products.id)),
+    db.select().from(productVariants).orderBy(asc(productVariants.sortOrder), asc(productVariants.id)),
+  ]);
+  return mapCatalog(lang, structure, rows, variants);
+}
+
+export async function getCatalogNavigation(lang: Lang): Promise<Omit<Catalog, "products">> {
+  "use cache";
+  cacheLife("hours");
+  const { categories, brands } = mapCatalog(lang, await getStructure(), [], []);
+  return { categories, brands };
+}
+
+/** A detail page depends only on its own record and shared category/brand structure. */
+export async function getProductRecord(lang: Lang, slug: string) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(ALL_PRODUCTS_TAG, productSlugTag(slug));
+  await ensureSchema();
+  const [row] = await db.select().from(products).where(and(eq(products.slug, slug), eq(products.published, true))).limit(1);
+  if (!row) return null;
+  cacheTag(productTag(row.id));
+  const [structure, variants] = await Promise.all([
+    getStructure(),
+    db.select().from(productVariants).where(eq(productVariants.productId, row.id)).orderBy(asc(productVariants.sortOrder), asc(productVariants.id)),
+  ]);
+  return { product: mapCatalog(lang, structure, [row], variants).products[0], seo: row.seo };
+}
+
+export async function getProductSlugs() {
+  // Build-time parameters do not need a catalog tag on their output.
+  await ensureSchema();
+  return db.select({ slug: products.slug }).from(products).where(eq(products.published, true)).orderBy(asc(products.sortOrder), asc(products.id)).limit(20);
+}
+
+function mapCatalog(
+  lang: Lang,
+  { cats, brandRows, classRows }: Awaited<ReturnType<typeof getStructure>>,
+  rows: (typeof products.$inferSelect)[],
+  variants: (typeof productVariants.$inferSelect)[],
+): Catalog {
   const slugOf = new Map(cats.map((c) => [c.id, c.slug]));
 
   // ლოჯისტიკური კლასი: პროდუქტის → კატეგორიის → მშობელი კატეგორიის

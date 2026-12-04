@@ -24,7 +24,7 @@ const filled = (s: EntitySeo | null | undefined) => !!s && Object.keys(s).length
 export async function getSeoOverrides(): Promise<{ products: Overrides; categories: Overrides; pages: Overrides }> {
   "use cache";
   cacheLife("hours");
-  cacheTag("seo", "catalog", "pages");
+  cacheTag("seo", "seo-overrides", "catalog", "pages");
   await ensureSchema();
   const [p, c, pg] = await Promise.all([
     db.select({ slug: products.slug, seo: products.seo }).from(products),

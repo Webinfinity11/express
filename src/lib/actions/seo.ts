@@ -2,6 +2,7 @@
 
 import { eq } from "drizzle-orm";
 import { updateTag } from "next/cache";
+import { invalidateProduct } from "@/lib/catalog-invalidation";
 import { z } from "zod";
 import { categories, db, pages, products, seoRedirects, settings, type EntitySeo } from "@/db";
 import { ensureSchema } from "@/db/ensure";
@@ -83,11 +84,16 @@ export async function saveEntitySeo(kind: SeoKind, id: number, input: EntitySeo)
   if (!parsed.success) return fail(parsed.error.issues[0].message);
   const seo = clean(parsed.data);
   await ensureSchema();
-  if (kind === "product") await db.update(products).set({ seo, updatedAt: new Date() }).where(eq(products.id, id));
+  if (kind === "product") {
+    const [product] = await db.select({ slug: products.slug }).from(products).where(eq(products.id, id));
+    await db.update(products).set({ seo, updatedAt: new Date() }).where(eq(products.id, id));
+    invalidateProduct(id, product?.slug);
+  }
   else if (kind === "category") await db.update(categories).set({ seo }).where(eq(categories.id, id));
   else if (kind === "page") await db.update(pages).set({ seo, updatedAt: new Date() }).where(eq(pages.id, id));
   else return fail("უცნობი ტიპი");
-  updateTag("seo");
+  updateTag("seo-overrides");
+  if (kind === "page") updateTag("pages");
   return { ok: true };
 }
 

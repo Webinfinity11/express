@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useStore } from "@/context/StoreContext";
-import { discountPercent, money, productHref, type Product } from "@/lib/data";
+import { discountPercent, money, productHref, type CatalogProduct } from "@/lib/data";
 import { Link, useT } from "@/i18n/client";
 import { Icon } from "./Icon";
 
-export function Prices({ p }: { p: Product }) {
+export function Prices({ p }: { p: CatalogProduct }) {
   return (
     <div className="prices">
       <span className="price">
@@ -17,7 +17,7 @@ export function Prices({ p }: { p: Product }) {
   );
 }
 
-export function ProductCard({ p }: { p: Product }) {
+export function ProductCard({ p }: { p: CatalogProduct }) {
   const { addToCart, isFavorite, toggleFavorite } = useStore();
   const [added, setAdded] = useState(false);
   const t = useT();
@@ -32,7 +32,7 @@ export function ProductCard({ p }: { p: Product }) {
         className={`favorite-toggle${favorite ? " selected" : ""}`}
         aria-label={t("{name} — ფავორიტი", { name: p.name })}
         aria-pressed={favorite}
-        onClick={() => toggleFavorite(p.id)}
+        onClick={() => toggleFavorite(p.id, p)}
       >
         <Icon name="heart" />
       </button>
@@ -50,7 +50,7 @@ export function ProductCard({ p }: { p: Product }) {
             aria-label={t("{name} — კალათაში დამატება", { name: p.name })}
             title={t("კალათაში დამატება")}
             onClick={() => {
-              if (!addToCart(p.id)) return;
+              if (!addToCart(p.id, 1, true, p)) return;
               setAdded(true);
               setTimeout(() => setAdded(false), 1100);
             }}
