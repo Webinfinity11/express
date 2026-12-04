@@ -1,5 +1,8 @@
 ﻿/** ინგლისური თარგმანები: cart */
 export const cart: Record<string, string> = {
+  "პროდუქტები იტვირთება...": "Loading products...",
+  "პროდუქტები ვერ ჩაიტვირთა. სცადეთ ხელახლა.": "Products could not be loaded. Please try again.",
+  "ხელახლა ცდა": "Try again",
   // კალათა
   "კალათა": "Cart",
   "კალათა | Express Mix": "Cart | Express Mix",

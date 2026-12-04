@@ -6,7 +6,7 @@ import { InnerFooterBlocks } from "@/components/InnerFooterBlocks";
 import { Shop } from "@/components/shop/Shop";
 import { getT, toLang } from "@/i18n";
 import { getCatalog } from "@/lib/catalog";
-import { categoryHref, indexCatalog } from "@/lib/data";
+import { categoryHref, indexCatalog, toCatalogProduct } from "@/lib/data";
 import { buildMetadata, getSeoOverrides } from "@/lib/seo";
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/products">): Promise<Metadata> {
@@ -42,12 +42,14 @@ async function Connection() {
 }
 
 export default async function ProductsPage({ params }: PageProps<"/[lang]/products">) {
-  const t = getT(toLang((await params).lang));
+  const lang = toLang((await params).lang);
+  const t = getT(lang);
+  const { products } = await getCatalog(lang);
   return (
     <>
       <Breadcrumbs items={[{ label: t("მაღაზია") }]} />
       <Suspense>
-        <Shop />
+        <Shop products={products.map(toCatalogProduct)} />
       </Suspense>
       <InnerFooterBlocks />
       <Suspense>

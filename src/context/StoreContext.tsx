@@ -4,7 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useCatalog } from "@/context/CatalogContext";
 import { stripLang } from "@/i18n";
 import { useT } from "@/i18n/client";
-import { CITIES, promoDiscount, shippingCost, type City, type Promo } from "@/lib/data";
+import { CITIES, indexCatalog, promoDiscount, shippingCost, type CatalogProduct, type City, type Promo } from "@/lib/data";
+import { readStoredSelection, resolveStoredSelection, selectionProductIds } from "@/lib/store-selection";
 
 export type InfoKey = "account" | "about" | "delivery" | "warranty" | "payment" | "contact" | "social" | "brands";
 export type Modal = null | "cart" | "favorites" | "city" | "clear-cart" | `info:${InfoKey}`;
@@ -32,12 +33,15 @@ type Store = {
   promo: Promo | null;
   cartCount: number;
   totals: Totals;
-  addToCart: (id: string, qty?: number, notify?: boolean) => boolean;
+  ready: boolean;
+  restoreError: boolean;
+  retryRestore: () => void;
+  addToCart: (id: string, qty?: number, notify?: boolean, product?: CatalogProduct) => boolean;
   setQuantity: (id: string, qty: number) => void;
   removeFromCart: (id: string) => void;
   clearCart: () => void;
   isFavorite: (id: string) => boolean;
-  toggleFavorite: (id: string) => void;
+  toggleFavorite: (id: string, product?: CatalogProduct) => void;
   setCity: (city: City) => void;
   setDelivery: (d: Delivery) => void;
   applyCoupon: (code: string) => Promise<string | null>;
@@ -56,7 +60,7 @@ export const MAX_QTY = 99;
 const clampQty = (n: number) => Math.max(1, Math.min(MAX_QTY, Number.isFinite(n) ? Math.trunc(n) : 1));
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const { line, byId, defaultKey } = useCatalog();
+  const { line, byId, defaultKey, registerProducts, loadProducts } = useCatalog();
   const t = useT();
   const [cart, setCart] = useState<Record<string, number>>({});
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -65,32 +69,39 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [promo, setPromo] = useState<Promo | null>(null);
   const coupon = promo?.code ?? "";
   const [loaded, setLoaded] = useState(false);
+  const [restoreError, setRestoreError] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [modal, setModal] = useState<Modal>(null);
   const [toast, setToast] = useState<Toast>({ text: "", visible: false });
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const lastRemoved = useRef<{ id: string; qty: number } | null>(null);
 
   // localStorage-დან აღდგენა მხოლოდ კლიენტზე, mount-ის შემდეგ (hydration-ის შესაბამისად)
-  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      if (saved?.cart && typeof saved.cart === "object") {
-        const clean: Record<string, number> = {};
-        for (const [id, qty] of Object.entries(saved.cart)) {
-          if (line(id) && Number.isInteger(qty) && (qty as number) > 0) clean[id] = clampQty(qty as number);
-        }
-        setCart(clean);
+    let cancelled = false;
+    async function restore() {
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch { saved = {}; }
+      try {
+        const selection = readStoredSelection(saved);
+        const products = await loadProducts(selectionProductIds(selection));
+        if (cancelled) return;
+        const clean = resolveStoredSelection(selection, products);
+        // Preserve anything added while the saved selection was being fetched.
+        setCart((current) => ({ ...clean.cart, ...current }));
+        setFavorites((current) => [...new Set([...clean.favorites, ...current])]);
+        if (saved?.city in CITIES) setCity(saved.city);
+        if (saved?.delivery === "pickup") setDelivery("pickup");
+        if (saved?.promo && typeof saved.promo.code === "string") setPromo(saved.promo as Promo);
+        setRestoreError(false);
+        setLoaded(true);
+      } catch {
+        if (!cancelled) setRestoreError(true);
       }
-      if (Array.isArray(saved?.favorites)) setFavorites(saved.favorites.filter((id: string) => byId.has(id)));
-      if (saved?.city in CITIES) setCity(saved.city);
-      if (saved?.delivery === "pickup") setDelivery("pickup");
-      if (saved?.promo && typeof saved.promo.code === "string") setPromo(saved.promo as Promo);
-    } catch {}
-    setLoaded(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
+    }
+    void restore();
+    return () => { cancelled = true; };
+  }, [loadProducts, restoreAttempt]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -107,11 +118,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const hideToast = useCallback(() => setToast((t) => ({ ...t, visible: false })), []);
 
   const addToCart = useCallback(
-    (key: string, qty = 1, notify = true) => {
+    (key: string, qty = 1, notify = true, product?: CatalogProduct) => {
+      const selected = product ? indexCatalog({ products: [product], categories: [], brands: [] }) : null;
       // პროდუქტის id ვარიაციის გარეშე (ბარათიდან) → ნაგულისხმევი ვარიაცია
-      const p = byId.get(key);
-      const id = !line(key) && p ? defaultKey(p) : key;
-      const l = line(id);
+      const p = selected?.byId.get(key) ?? byId.get(key);
+      const resolveLine = selected?.line ?? line;
+      const id = !resolveLine(key) && p ? defaultKey(p) : key;
+      const l = resolveLine(id);
       if (!l) return false;
       if (!l.inStock) {
         showToast(t("პროდუქტი ამჟამად არ არის მარაგში."));
@@ -122,6 +135,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         showToast(t("მაქსიმალური რაოდენობაა 99."));
         return false;
       }
+      if (product) registerProducts([product]);
       setCart((c) => ({ ...c, [id]: Math.min(MAX_QTY, (c[id] || 0) + clampQty(qty)) }));
       if (notify) {
         // კალათის გვერდის გარეთ მარჯვნიდან იხსნება გვერდითა კალათა
@@ -131,7 +145,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       return true;
     },
-    [cart, showToast, line, byId, defaultKey, t],
+    [cart, showToast, line, byId, defaultKey, registerProducts, t],
   );
 
   const setQuantity = useCallback((id: string, qty: number) => {
@@ -161,12 +175,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [hideToast]);
 
   const toggleFavorite = useCallback(
-    (id: string) => {
+    (id: string, product?: CatalogProduct) => {
+      if (product) registerProducts([product]);
       const had = favorites.includes(id);
       setFavorites((f) => (had ? f.filter((x) => x !== id) : [...f, id]));
       showToast(had ? t("პროდუქტი ამოღებულია ფავორიტებიდან") : t("პროდუქტი დაემატა ფავორიტებში"));
     },
-    [favorites, showToast, t],
+    [favorites, showToast, registerProducts, t],
   );
 
   /** აბრუნებს შეცდომის ტექსტს ან null-ს წარმატებისას */
@@ -215,6 +230,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         promo,
         cartCount,
         totals,
+        ready: loaded,
+        restoreError,
+        retryRestore: () => { setRestoreError(false); setRestoreAttempt((n) => n + 1); },
         addToCart,
         setQuantity,
         removeFromCart,

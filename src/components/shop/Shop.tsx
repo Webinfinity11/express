@@ -9,7 +9,7 @@ import { PriceFilter } from "@/components/shop/PriceFilter";
 import { FILTER_KEYS, attrKey, computeAttrGroups, normVal } from "@/lib/filter-attrs";
 import { useCatalog } from "@/context/CatalogContext";
 import { useStore } from "@/context/StoreContext";
-import { categoryHref, money } from "@/lib/data";
+import { categoryHref, money, type CatalogProduct } from "@/lib/data";
 import { normSearch } from "@/lib/search-norm";
 import { Link, useLang, useT } from "@/i18n/client";
 
@@ -71,14 +71,14 @@ function serialize(f: Filters, PRICE_MAX: number, PRICE_MIN: number) {
   return p.toString();
 }
 
-export function Shop() {
+export function Shop({ products: RAW_PRODUCTS }: { products: CatalogProduct[] }) {
   const router = useRouter();
   const t = useT();
   const lang = useLang();
   const pathname = usePathname();
   const sp = useSearchParams();
   const { favorites, openModal } = useStore();
-  const { products: RAW_PRODUCTS, categories, categoryName, subtree, content } = useCatalog();
+  const { categories, categoryName, subtree, content } = useCatalog();
   // ბრენდები რეგისტრის გარეშე ერთიანდება (MIDEA = Midea)
   const PRODUCTS = useMemo(() => {
     const count = new Map<string, Map<string, number>>();

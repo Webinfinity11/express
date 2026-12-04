@@ -9,7 +9,7 @@ import { Newsletter } from "@/components/home/Newsletter";
 import { getCatalog } from "@/lib/catalog";
 import { getContent } from "@/lib/content";
 import { buildMetadata } from "@/lib/seo";
-import { categoryHref, discountPercent, indexCatalog } from "@/lib/data";
+import { categoryHref, discountPercent, indexCatalog, toCatalogProduct } from "@/lib/data";
 import { getT, toLang } from "@/i18n";
 import { Link } from "@/i18n/client";
 
@@ -52,7 +52,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       kind: b.source === "sale" ? ("sale" as const) : ("popular" as const),
       title: b.title,
       href: "/products" + (query ? "?" + query : ""),
-      products: list.slice(0, Math.max(1, Number(b.limit) || 12)),
+      products: list.slice(0, Math.max(1, Number(b.limit) || 12)).map(toCatalogProduct),
     };
   });
 

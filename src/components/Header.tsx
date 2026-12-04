@@ -1,12 +1,12 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useCatalog } from "@/context/CatalogContext";
 import { useStore } from "@/context/StoreContext";
 import { stripLang } from "@/i18n";
 import { Link, useLang, useRouter, useT } from "@/i18n/client";
-import { categoryHref, productHref } from "@/lib/data";
+import { categoryHref, productHref, type CatalogProduct } from "@/lib/data";
 import { normSearch } from "@/lib/search-norm";
 import { Icon } from "./Icon";
 
@@ -55,13 +55,33 @@ function LangSwitch() {
 export function Header() {
   const router = useRouter();
   const t = useT();
+  const lang = useLang();
   const { cartCount, favorites, openModal } = useStore();
-  const { content, products, categories, categoryName } = useCatalog();
+  const { content, categories, categoryName } = useCatalog();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [result, setResult] = useState<{ query: string; products: CatalogProduct[] } | null>(null);
+  const searchQuery = query.trim();
+
+  useEffect(() => {
+    if (!searchQuery || !open) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({ lang, q: searchQuery });
+      fetch(`/api/catalog?${params}`, { signal: controller.signal })
+        .then(async (res) => {
+          if (!res.ok) throw new Error("Unable to load search suggestions");
+          const data = await res.json();
+          if (!controller.signal.aborted && Array.isArray(data.products)) setResult({ query: searchQuery, products: data.products });
+        })
+        .catch(() => {});
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [lang, searchQuery, open]);
 
   const suggestions = useMemo(() => {
+    const products = result?.query === query.trim() ? result.products : [];
     const words = normSearch(query.trim()).split(/\s+/).filter(Boolean);
     if (!words.length) return [];
     const match = (text: string) => { const n = normSearch(text); return words.every((w) => n.includes(w)); };
@@ -71,7 +91,7 @@ export function Header() {
       .slice(0, 6)
       .map((p) => ({ key: "p" + p.id, label: p.name, sub: categoryName(p.category), href: productHref(p), image: p.image }));
     return [...cats, ...prods];
-  }, [query, products, categories, categoryName, t]);
+  }, [query, result, categories, categoryName, t]);
   const go = (href: string) => {
     setOpen(false);
     setActive(-1);

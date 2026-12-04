@@ -6,6 +6,7 @@ import { Dialog } from "@/components/Dialog";
 import { Icon } from "@/components/Icon";
 import { ItemCard } from "@/components/ItemCard";
 import { QtyInput } from "@/components/QtyInput";
+import { useRecommendations } from "@/components/useRecommendations";
 import { useCatalog } from "@/context/CatalogContext";
 import { useStore } from "@/context/StoreContext";
 import { CITIES, discountPercent, gel, lineKey, money, type Product } from "@/lib/data";
@@ -25,7 +26,9 @@ export function ProductView({ p }: { p: Product }) {
     reviews: t("მიმოხილვები ({n})", { n: 0 }),
   };
   const { addToCart, isFavorite, toggleFavorite, city, openModal, showToast } = useStore();
-  const { products, categoryName, content } = useCatalog();
+  const { categoryName, content, registerProducts } = useCatalog();
+  const products = useRecommendations(p.category, [p.id]);
+  useEffect(() => { registerProducts([p]); }, [p, registerProducts]);
   const ship = content.shipping;
   // ვარიაცია (ფერი): ფასი, SKU, მარაგი და მთავარი ფოტო მისგან მოდის
   const [vid, setVid] = useState(p.mainOption ? null : (p.variants.find((v) => v.inStock)?.id ?? p.variants[0]?.id ?? null));
@@ -271,7 +274,7 @@ export function ProductView({ p }: { p: Product }) {
           )}
           <div className="p-buy-row">
             <QtyInput value={qty} onChange={setQty} label={t("პროდუქტის რაოდენობა")} />
-            <button className="button primary" disabled={!inStock} onClick={() => addToCart(key, qty)}>
+            <button className="button primary" disabled={!inStock} onClick={() => addToCart(key, qty, true, p)}>
               <Icon name="cart" /> {inStock ? t("კალათაში დამატება") : t("არ არის მარაგში")}
             </button>
           </div>
@@ -279,13 +282,13 @@ export function ProductView({ p }: { p: Product }) {
             className="button p-buy-now"
             disabled={!inStock}
             onClick={() => {
-              if (addToCart(key, qty, false)) router.push("/cart");
+              if (addToCart(key, qty, false, p)) router.push("/cart");
             }}
           >
             {t("შეიძინე ახლა")} <Icon name="arrow" />
           </button>
           <div className="p-secondary-actions">
-            <button className="text-action" aria-pressed={favorite} onClick={() => toggleFavorite(p.id)}>
+            <button className="text-action" aria-pressed={favorite} onClick={() => toggleFavorite(p.id, p)}>
               <Icon name="heart" /> {favorite ? t("ფავორიტებშია") : t("ფავორიტებში დამატება")}
             </button>
             <button className="text-action" onClick={share}>
@@ -438,7 +441,7 @@ export function ProductView({ p }: { p: Product }) {
           <strong>{gel(cur.price * 100)}</strong>
           {cur.oldPrice > cur.price && <small>{t("{price}-ის ნაცვლად", { price: gel(cur.oldPrice * 100) })}</small>}
         </div>
-        <button className="button primary" disabled={!inStock} onClick={() => addToCart(key, qty)}>
+        <button className="button primary" disabled={!inStock} onClick={() => addToCart(key, qty, true, p)}>
           <Icon name="cart" /> {t("კალათაში დამატება")}
         </button>
       </div>

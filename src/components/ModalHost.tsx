@@ -8,6 +8,7 @@ import { Link, useT } from "@/i18n/client";
 import type { T } from "@/i18n";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
+import { StoreLoading } from "./StoreLoading";
 
 const infoTitles = (t: T): Record<InfoKey, string> => ({
   account: t("თქვენი ანგარიში"),
@@ -62,10 +63,11 @@ function Info({ k, close }: { k: InfoKey; close: () => void }) {
 }
 
 function Favorites({ close }: { close: () => void }) {
-  const { favorites, addToCart, toggleFavorite } = useStore();
+  const { favorites, addToCart, toggleFavorite, ready } = useStore();
   const { products } = useCatalog();
   const t = useT();
   const items = products.filter((p) => favorites.includes(p.id));
+  if (!ready) return <StoreLoading />;
   return (
     <>
       <h2 id="infoTitle">{t("თქვენი ფავორიტები")}</h2>

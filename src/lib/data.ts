@@ -50,6 +50,21 @@ export type Product = {
   ship: ShipClass | null;
 };
 
+/** Fields needed by cards, filters and the cart; detail text and galleries stay on the product page. */
+export type CatalogProduct = Pick<Product, "id" | "slug" | "sku" | "name" | "label" | "category" | "brand" | "brandLogo" | "price" | "oldPrice" | "image" | "color" | "specs" | "featured" | "isNew" | "inStock" | "keywords" | "mainOption" | "ownInStock" | "ship"> & {
+  variants: Pick<Variant, "id" | "name" | "colorHex" | "sku" | "price" | "oldPrice" | "image" | "inStock">[];
+};
+
+export function toCatalogProduct(p: Product): CatalogProduct {
+  return {
+    id: p.id, slug: p.slug, sku: p.sku, name: p.name, label: p.label, category: p.category,
+    brand: p.brand, brandLogo: p.brandLogo, price: p.price, oldPrice: p.oldPrice, image: p.image,
+    color: p.color, specs: p.specs, featured: p.featured, isNew: p.isNew, inStock: p.inStock,
+    keywords: p.keywords, mainOption: p.mainOption, ownInStock: p.ownInStock, ship: p.ship,
+    variants: p.variants.map((v) => ({ id: v.id, name: v.name, colorHex: v.colorHex, sku: v.sku, price: v.price, oldPrice: v.oldPrice, image: v.image, inStock: v.inStock })),
+  };
+}
+
 /** YouTube ბმულიდან ვიდეოს ID (watch?v=, youtu.be/, shorts/, embed/, live/) ან null */
 export function youtubeId(url: string | null | undefined): string | null {
   const s = (url ?? "").trim();
@@ -62,7 +77,7 @@ export type ShipClass = { code: string; tbilisi: number; regions: number };
 
 export type Category = { id: string; name: string; image: string; parent: string | null; showOnHome: boolean; showInMenu: boolean; filters: string[] | null };
 export type Brand = { name: string; logo: string | null };
-export type Catalog = { products: Product[]; categories: Category[]; brands: Brand[] };
+export type Catalog<P extends CatalogProduct = Product> = { products: P[]; categories: Category[]; brands: Brand[] };
 
 export type MenuLink = { name: string; href: string };
 export type MenuGroup = { title: string; href: string; items?: MenuLink[] };
@@ -110,7 +125,7 @@ export function promoDiscount(promo: Promo | null, sub: number) {
 }
 
 /** კატალოგის ძიების ცხრილები და კალათის ხაზის ამოხსნა */
-export function indexCatalog(c: Catalog) {
+export function indexCatalog<P extends CatalogProduct>(c: Catalog<P>) {
   const byId = new Map(c.products.map((p) => [p.id, p]));
   const bySlug = new Map(c.products.map((p) => [p.slug, p]));
   const catBySlug = new Map(c.categories.map((x) => [x.id, x]));
@@ -153,7 +168,7 @@ export function indexCatalog(c: Catalog) {
   };
 
   /** ბარათიდან დამატებისას: ვარიაციებიანი პროდუქტი → პირველი მარაგში არსებული ვარიაცია */
-  const defaultKey = (p: Product) => {
+  const defaultKey = (p: CatalogProduct) => {
     if (!p.variants.length || (p.mainOption && p.ownInStock)) return p.id;
     const v = p.variants.find((x) => x.inStock) ?? p.variants[0];
     return lineKey(p.id, v.id);
@@ -179,5 +194,5 @@ export function indexCatalog(c: Catalog) {
   return { ...c, byId, bySlug, catBySlug, categoryName, subtree, line, defaultKey, menu };
 }
 
-export type CatalogIndex = ReturnType<typeof indexCatalog>;
+export type CatalogIndex = ReturnType<typeof indexCatalog<CatalogProduct>>;
 export type CartLine = NonNullable<ReturnType<CatalogIndex["line"]>>;

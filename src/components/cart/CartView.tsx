@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { ItemCard } from "@/components/ItemCard";
 import { QtyInput } from "@/components/QtyInput";
+import { StoreLoading } from "@/components/StoreLoading";
+import { useRecommendations } from "@/components/useRecommendations";
 import { useStore } from "@/context/StoreContext";
 import { useCatalog } from "@/context/CatalogContext";
 import { gel } from "@/lib/data";
@@ -13,7 +15,7 @@ export function CartView() {
   const store = useStore();
   const t = useT();
   const { cart, cartCount, totals: tot, coupon } = store;
-  const { line, products: PRODUCTS } = useCatalog();
+  const { line } = useCatalog();
   const entries = Object.entries(cart).flatMap(([id, q]) => {
     const l = line(id);
     return l ? [[id, q, l] as const] : [];
@@ -22,8 +24,9 @@ export function CartView() {
   const [couponError, setCouponError] = useState("");
   const [couponBusy, setCouponBusy] = useState(false);
 
-  const inCart = new Set(entries.map(([, , l]) => l.product.id));
-  const recommended = PRODUCTS.filter((p) => !inCart.has(p.id)).slice(0, 4);
+  const recommended = useRecommendations("", entries.map(([, , l]) => l.product.id));
+
+  if (!store.ready) return <main id="main" className="wrap internal-main cart-page"><StoreLoading /></main>;
 
   return (
     <main id="main" className="wrap internal-main cart-page">
@@ -228,7 +231,7 @@ export function CartView() {
           </Link>
         </div>
         <div className="related-grid">
-          {(recommended.length ? recommended : PRODUCTS.slice(0, 4)).map((p) => (
+          {recommended.map((p) => (
             <ItemCard key={p.id} p={p} />
           ))}
         </div>

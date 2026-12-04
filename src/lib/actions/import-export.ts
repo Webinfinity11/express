@@ -1,7 +1,7 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { updateTag } from "next/cache";
+import { invalidateAllProducts, invalidateProduct } from "@/lib/catalog-invalidation";
 import { z } from "zod";
 import { ensureSchema } from "@/db/ensure";
 import { categories, db, products, shippingClasses } from "@/db";
@@ -95,7 +95,7 @@ export async function applyImport(form: FormData): Promise<ImportResult> {
     console.error("product import failed", e);
     return { ok: false, error: `იმპორტი შეწყდა: დაემატა ${created}, განახლდა ${updated}. თავიდან ცდამდე შეამოწმეთ პროდუქცია` };
   } finally {
-    if (created || updated) updateTag("catalog");
+    if (created || updated) invalidateAllProducts();
   }
   return { ok: true, created, updated, same: items.length - created - updated };
 }
@@ -122,7 +122,7 @@ export async function attachPhotos(input: z.input<typeof attachInput>): Promise<
   const parsed = attachInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "ფოტოს მონაცემები არასწორია" };
   const { productId, urls, replace } = parsed.data;
-  const [product] = await db.select({ images: products.images }).from(products).where(eq(products.id, productId));
+  const [product] = await db.select({ images: products.images, slug: products.slug }).from(products).where(eq(products.id, productId));
   if (!product) return { ok: false, error: "პროდუქტი ვერ მოიძებნა" };
   const base = replace ? [] : product.images;
   const room = Math.max(0, MAX_IMAGES - base.length);
@@ -130,7 +130,7 @@ export async function attachPhotos(input: z.input<typeof attachInput>): Promise<
   const added = fresh.slice(0, room);
   if (added.length || replace) {
     await db.update(products).set({ images: [...base, ...added], updatedAt: new Date() }).where(eq(products.id, productId));
-    updateTag("catalog");
+    invalidateProduct(productId, product.slug);
   }
   return { ok: true, added: added.length, skipped: fresh.length - added.length };
 }

@@ -6,9 +6,10 @@ import { gel } from "@/lib/data";
 import { Link, useT } from "@/i18n/client";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
+import { StoreLoading } from "./StoreLoading";
 
 export function CartDrawer() {
-  const { cart, cartCount, totals, setQuantity, removeFromCart, modal, openModal } = useStore();
+  const { cart, cartCount, totals, setQuantity, removeFromCart, modal, openModal, ready } = useStore();
   const t = useT();
   const close = () => openModal(null);
   const { line } = useCatalog();
@@ -31,7 +32,7 @@ export function CartDrawer() {
         </button>
       </div>
       <div className="cart-items">
-        {entries.length ? (
+        {!ready ? <StoreLoading /> : entries.length ? (
           entries.map(([id, qty, p]) => {
             return (
               <article className="cart-item" key={id}>

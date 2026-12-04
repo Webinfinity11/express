@@ -4,6 +4,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { put } from "@vercel/blob";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
+import { invalidateCatalogStructure, invalidateProduct } from "@/lib/catalog-invalidation";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { brands, categories, db, orders, pages, productVariants, products, promoCodes, settings, shippingClasses } from "@/db";
@@ -157,6 +158,7 @@ export async function saveProduct(id: number | null, input: ProductInput): Promi
   const oldPrice = num(d.oldPrice);
   if (oldPrice !== null && oldPrice <= d.price) return fail("ძველი ფასი ახალ ფასზე მეტი უნდა იყოს (ან დატოვეთ ცარიელი)");
   if (d.videoUrl && !youtubeId(d.videoUrl)) return fail("YouTube ბმული ვერ ამოვიცანით. მაგ. https://www.youtube.com/watch?v=...");
+  const [previous] = id ? await db.select({ slug: products.slug }).from(products).where(eq(products.id, id)) : [];
 
   const values = {
     name: d.name,
@@ -217,14 +219,15 @@ export async function saveProduct(id: number | null, input: ProductInput): Promi
     else await db.insert(productVariants).values(row);
   }
 
-  updateTag("catalog");
+  invalidateProduct(productId!, values.slug, previous?.slug);
   return { ok: true, id: productId! };
 }
 
 export async function deleteProduct(id: number): Promise<ActionResult> {
   await requireAdmin();
+  const [previous] = await db.select({ slug: products.slug }).from(products).where(eq(products.id, id));
   await db.delete(products).where(eq(products.id, id));
-  updateTag("catalog");
+  invalidateProduct(id, previous?.slug);
   return { ok: true };
 }
 
@@ -246,14 +249,15 @@ export async function duplicateProduct(id: number): Promise<ActionResult> {
     .returning({ id: products.id });
   const variants = await db.select().from(productVariants).where(eq(productVariants.productId, id));
   if (variants.length) await db.insert(productVariants).values(variants.map(({ id: _v, ...v }) => ({ ...v, productId: copy.id })));
-  updateTag("catalog");
+  // A hidden draft has no public catalog entry or cached detail page to invalidate.
   return { ok: true, id: copy.id };
 }
 
 export async function setProductFlag(id: number, flag: "published" | "inStock" | "featured", value: boolean): Promise<ActionResult> {
   await requireAdmin();
+  const [previous] = await db.select({ slug: products.slug }).from(products).where(eq(products.id, id));
   await db.update(products).set({ [flag]: value, updatedAt: new Date() }).where(eq(products.id, id));
-  updateTag("catalog");
+  invalidateProduct(id, previous?.slug);
   return { ok: true };
 }
 
@@ -302,7 +306,7 @@ export async function saveCategory(id: number | null, input: CategoryInput): Pro
   let categoryId = id;
   if (id) await db.update(categories).set(values).where(eq(categories.id, id));
   else [{ id: categoryId }] = await db.insert(categories).values(values).returning({ id: categories.id });
-  updateTag("catalog");
+  invalidateCatalogStructure();
   return { ok: true, id: categoryId! };
 }
 
@@ -310,7 +314,7 @@ export async function setCategoryFlag(id: number, flag: "showOnHome" | "showInMe
   await requireAdmin();
   if (flag !== "showOnHome" && flag !== "showInMenu") return fail("უცნობი ველი");
   await db.update(categories).set({ [flag]: value }).where(eq(categories.id, id));
-  updateTag("catalog");
+  invalidateCatalogStructure();
   return { ok: true };
 }
 
@@ -322,7 +326,7 @@ export async function deleteCategory(id: number): Promise<ActionResult> {
     .where(eq(categories.parentId, id));
   if (children > 0) return fail("ჯერ წაშალეთ ან გადაიტანეთ ქვეკატეგორიები");
   await db.delete(categories).where(eq(categories.id, id));
-  updateTag("catalog");
+  invalidateCatalogStructure();
   return { ok: true };
 }
 
@@ -350,7 +354,7 @@ export async function saveBrand(id: number | null, input: BrandInput): Promise<A
   let brandId = id;
   if (id) await db.update(brands).set(values).where(eq(brands.id, id));
   else [{ id: brandId }] = await db.insert(brands).values(values).returning({ id: brands.id });
-  updateTag("catalog");
+  invalidateCatalogStructure();
   return { ok: true, id: brandId! };
 }
 
@@ -362,14 +366,14 @@ export async function setBrandLogo(name: string, logo: string | null): Promise<A
   const [row] = await db.select({ id: brands.id }).from(brands).where(sql`lower(${brands.name}) = lower(${n})`);
   if (row) await db.update(brands).set({ logo: logo || null }).where(eq(brands.id, row.id));
   else await db.insert(brands).values({ name: n, logo: logo || null, showInStrip: false });
-  updateTag("catalog");
+  invalidateCatalogStructure();
   return { ok: true };
 }
 
 export async function deleteBrand(id: number): Promise<ActionResult> {
   await requireAdmin();
   await db.delete(brands).where(eq(brands.id, id));
-  updateTag("catalog");
+  invalidateCatalogStructure();
   return { ok: true };
 }
 
@@ -402,7 +406,7 @@ export async function saveShippingClasses(input: ShippingClassInput[]): Promise<
     if (c.id && existing.some((e) => e.id === c.id)) await db.update(shippingClasses).set(row).where(eq(shippingClasses.id, c.id));
     else await db.insert(shippingClasses).values(row);
   }
-  updateTag("catalog");
+  invalidateCatalogStructure();
   return { ok: true };
 }
 
