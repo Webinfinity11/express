@@ -2,7 +2,7 @@
 // ბაზას არ ეხება: გეგმა არსებული მონაცემებიდან გამოითვლება, ჩაწერა actions/import-export.ts-შია.
 import ExcelJS from "exceljs";
 import { slugify } from "./admin-shared";
-import type { categories, products, shippingClasses } from "../db/schema";
+import type { categories, products, shippingClasses, ProductEn } from "../db/schema";
 
 type Product = typeof products.$inferSelect;
 type Category = Pick<typeof categories.$inferSelect, "id" | "name" | "parentId" | "sortOrder">;
@@ -41,6 +41,12 @@ const COLUMNS = [
   { key: "shippingClass", header: "ლოჯისტიკური კლასი", width: 18, list: "shipping", help: "ცარიელი ახალ პროდუქტზე ნიშნავს, რომ კლასი კატეგორიიდან მოდის." },
   { key: "images", header: "სურათები", width: 40, help: "სურათების https ბმულები, მძიმით გამოყოფილი. პირველი მთავარია." },
   { key: "sceneImage", header: "ინტერიერის სურათი", width: 30, help: "ერთი https ბმული." },
+  { key: "nameEn", header: "დასახელება (EN)", width: 38, help: "ინგლისური სახელი. ცარიელი = ქართული გამოჩნდება." },
+  { key: "labelEn", header: "იარლიყი (EN)", width: 16, help: "ინგლისური წარწერა პროდუქტის ბარათზე." },
+  { key: "subtitleEn", header: "ქვესათაური (EN)", width: 30, help: "ინგლისური ქვესათაური." },
+  { key: "descriptionEn", header: "აღწერა (EN)", width: 50, help: "ინგლისური სრული აღწერა." },
+  { key: "specsEn", header: "მახასიათებლები (EN)", width: 50, help: "ფორმატი: Type: 2-in-1; Color: Black" },
+  { key: "colorNameEn", header: "ფერი (EN)", width: 14, help: "ფერის სახელი ინგლისურად, მაგ. Black" },
 ] as const;
 
 type ColumnKey = (typeof COLUMNS)[number]["key"];
@@ -67,6 +73,7 @@ const CHANGE_LABELS: Record<string, string> = {
   shippingClassId: "ლოჯისტიკური კლასი",
   images: "სურათები",
   sceneImage: "ინტერიერის სურათი",
+  en: "ინგლისური ვერსია",
 };
 
 /** ბავშვი კატეგორიები მშობლის შემდეგ, სრული გზით: „სექცია > ჯგუფი > ქვეკატეგორია“. */
@@ -119,6 +126,12 @@ function productToRow(p: Product, categoryPath: Map<number, string>, className: 
     shippingClass: p.shippingClassId ? (className.get(p.shippingClassId) ?? "") : "",
     images: p.images.join(", "),
     sceneImage: p.sceneImage,
+    nameEn: p.en?.name ?? "",
+    labelEn: p.en?.label ?? "",
+    subtitleEn: p.en?.subtitle ?? "",
+    descriptionEn: p.en?.description ?? "",
+    specsEn: p.en?.specs?.length ? specsToText(p.en.specs) : "",
+    colorNameEn: p.en?.colorName ?? "",
   };
   return row;
 }
@@ -139,7 +152,14 @@ export async function buildWorkbook(rows: Product[], cats: Category[], classes: 
     const cell = head.getCell(i + 1);
     cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
     cell.alignment = { vertical: "middle", wrapText: true };
-    const color = c.key === "id" ? "FF64748B" : "required" in c ? "FFFF5A00" : "FF334155";
+    const color =
+      c.key === "id"
+        ? "FF64748B"
+        : "required" in c
+        ? "FFFF5A00"
+        : c.key.endsWith("En")
+        ? "FF0284C7"
+        : "FF334155";
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: color } };
     cell.note = c.help;
   });
@@ -172,6 +192,7 @@ export async function buildWorkbook(rows: Product[], cats: Category[], classes: 
     "ველის გასასუფთავებლად უჯრაში ჩაწერეთ - (ტირე).",
     "იმპორტი პროდუქტს არასდროს შლის. ფაილიდან ამოღებული სტრიქონი საიტზე უცვლელი რჩება.",
     "ჩაწერამდე ადმინი აჩვენებს, რა დაემატება და რა შეიცვლება.",
+    "(EN) სვეტები განკუთვნილია საიტის ინგლისური ვერსიისთვის (/en). ცარიელი უჯრის შემთხვევაში ქართული ტექსტი გამოჩნდება.",
   ].forEach((t) => help.addRow(["შენიშვნა", t]));
 
   const column = (key: ColumnKey) => ws.getColumn(key).letter;
@@ -308,10 +329,46 @@ function parseSpecs(text: string) {
 /** „გარანტია:“ და „გარანტია“ ერთი და იგივე სახელია: ცვლილებად არ ითვლება. */
 const specsKey = (specs: Product["specs"]) => JSON.stringify(specs.map((s) => [s.label.replace(/[:\s]+$/, ""), s.value]));
 
-const isSame = (field: string, before: unknown, after: unknown) =>
-  field === "specs"
-    ? specsKey(before as Product["specs"]) === specsKey(after as Product["specs"])
-    : JSON.stringify(before ?? null) === JSON.stringify(after ?? null);
+function cleanEn(en?: ProductEn | null): ProductEn {
+  if (!en) return {};
+  const out: ProductEn = {};
+  if (en.name?.trim()) out.name = en.name.trim();
+  if (en.label?.trim()) out.label = en.label.trim();
+  if (en.subtitle?.trim()) out.subtitle = en.subtitle.trim();
+  if (en.description?.trim()) out.description = en.description.trim();
+  if (en.colorName?.trim()) out.colorName = en.colorName.trim();
+  if (en.optionLabel?.trim()) out.optionLabel = en.optionLabel.trim();
+  if (en.specs?.length) {
+    const valid = en.specs.filter((s) => s?.label?.trim() && s?.value?.trim());
+    if (valid.length) out.specs = valid;
+  }
+  return out;
+}
+
+function isSameEn(a?: ProductEn | null, b?: ProductEn | null): boolean {
+  const cleanA = cleanEn(a);
+  const cleanB = cleanEn(b);
+  if ((cleanA.name ?? "") !== (cleanB.name ?? "")) return false;
+  if ((cleanA.label ?? "") !== (cleanB.label ?? "")) return false;
+  if ((cleanA.subtitle ?? "") !== (cleanB.subtitle ?? "")) return false;
+  if ((cleanA.description ?? "") !== (cleanB.description ?? "")) return false;
+  if ((cleanA.colorName ?? "") !== (cleanB.colorName ?? "")) return false;
+  if ((cleanA.optionLabel ?? "") !== (cleanB.optionLabel ?? "")) return false;
+  const specsA = cleanA.specs ?? [];
+  const specsB = cleanB.specs ?? [];
+  if (specsA.length !== specsB.length) return false;
+  for (let i = 0; i < specsA.length; i++) {
+    if (specsA[i].label.replace(/[:\s]+$/, "") !== specsB[i].label.replace(/[:\s]+$/, "")) return false;
+    if (specsA[i].value !== specsB[i].value) return false;
+  }
+  return true;
+}
+
+const isSame = (field: string, before: unknown, after: unknown) => {
+  if (field === "specs") return specsKey(before as Product["specs"]) === specsKey(after as Product["specs"]);
+  if (field === "en") return isSameEn(before as ProductEn, after as ProductEn);
+  return JSON.stringify(before ?? null) === JSON.stringify(after ?? null);
+};
 
 const stripZeros = (sku: string) => sku.replace(/^0+(?=.)/, "");
 
@@ -463,6 +520,59 @@ export function planImport(sheet: SheetRow[], existing: Product[], cats: Categor
     else if (cells.sceneImage !== undefined) {
       if (!validImage(cells.sceneImage)) errors.push(`ინტერიერის სურათის ბმული არასწორია: ${cells.sceneImage}`);
       values.sceneImage = cells.sceneImage;
+    }
+
+    const hasEnInput =
+      cells.nameEn !== undefined ||
+      cells.labelEn !== undefined ||
+      cells.subtitleEn !== undefined ||
+      cells.descriptionEn !== undefined ||
+      cells.specsEn !== undefined ||
+      cells.colorNameEn !== undefined;
+
+    if (hasEnInput) {
+      const baseEn: ProductEn = current?.en ? { ...current.en } : {};
+
+      if (cells.nameEn === CLEAR) delete baseEn.name;
+      else if (cells.nameEn !== undefined) {
+        if (cells.nameEn.length > 200) errors.push("დასახელება (EN): მაქსიმუმ 200 სიმბოლო");
+        else baseEn.name = cells.nameEn;
+      }
+
+      if (cells.labelEn === CLEAR) delete baseEn.label;
+      else if (cells.labelEn !== undefined) {
+        if (cells.labelEn.length > 120) errors.push("იარლიყი (EN): მაქსიმუმ 120 სიმბოლო");
+        else baseEn.label = cells.labelEn;
+      }
+
+      if (cells.subtitleEn === CLEAR) delete baseEn.subtitle;
+      else if (cells.subtitleEn !== undefined) {
+        if (cells.subtitleEn.length > 300) errors.push("ქვესათაური (EN): მაქსიმუმ 300 სიმბოლო");
+        else baseEn.subtitle = cells.subtitleEn;
+      }
+
+      if (cells.descriptionEn === CLEAR) delete baseEn.description;
+      else if (cells.descriptionEn !== undefined) {
+        if (cells.descriptionEn.length > 20000) errors.push("აღწერა (EN): მაქსიმუმ 20000 სიმბოლო");
+        else baseEn.description = cells.descriptionEn;
+      }
+
+      if (cells.colorNameEn === CLEAR) delete baseEn.colorName;
+      else if (cells.colorNameEn !== undefined) {
+        if (cells.colorNameEn.length > 80) errors.push("ფერი (EN): მაქსიმუმ 80 სიმბოლო");
+        else baseEn.colorName = cells.colorNameEn;
+      }
+
+      if (cells.specsEn === CLEAR) delete baseEn.specs;
+      else if (cells.specsEn !== undefined) {
+        const specs = parseSpecs(cells.specsEn);
+        if (!specs) errors.push("მახასიათებლები (EN) უნდა იყოს ფორმატით „ტიპი: 2-in-1; ფერი: შავი“ ან „Type: 2-in-1; Color: Black“");
+        else baseEn.specs = specs;
+      }
+
+      values.en = cleanEn(baseEn);
+    } else if (!current) {
+      values.en = {};
     }
 
     plan.warnings.push(...warnings.map((message) => ({ row, message })));
