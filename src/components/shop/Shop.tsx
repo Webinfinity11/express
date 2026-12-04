@@ -176,6 +176,10 @@ export function Shop() {
         words.every((w) => ntext.includes(w))
       );
     });
+    if (inCategory && f.sort === "featured") {
+      const priority = (p: (typeof out)[number]) => !p.inStock ? 2 : p.oldPrice > p.price ? 0 : 1;
+      out.sort((a, b) => priority(a) - priority(b));
+    }
     if (f.sort === "price-asc") out.sort((a, b) => a.price - b.price);
     if (f.sort === "price-desc") out.sort((a, b) => b.price - a.price);
     if (f.sort === "new") out.sort((a, b) => Number(b.isNew) - Number(a.isNew));
