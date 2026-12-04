@@ -21,9 +21,11 @@ const NO = "არა";
 const COLUMNS = [
   { key: "id", header: "ID", width: 8, help: "ავტომატურია, არ შეცვალოთ. ახალ პროდუქტს ცარიელი დაუტოვეთ." },
   { key: "name", header: "დასახელება", width: 38, required: true, help: "სავალდებულოა ახალი პროდუქტისთვის." },
+  { key: "nameEn", header: "დასახელება (EN)", width: 38, help: "ინგლისური სახელი. ცარიელი = ქართული გამოჩნდება." },
   { key: "sku", header: "SKU", width: 16, text: true, help: "პროდუქტის კოდი. ID-ის გარეშე პროდუქტი ამით იძებნება." },
   { key: "brand", header: "ბრენდი", width: 16, help: "მაგ. Franko" },
   { key: "category", header: "კატეგორია", width: 44, required: true, list: "category", help: "აირჩიეთ სიიდან. სავალდებულოა ახალი პროდუქტისთვის." },
+  { key: "categoryEn", header: "კატეგორია (EN)", width: 44, help: "აირჩიეთ არსებული კატეგორია ინგლისური სიიდან. კატეგორიის შესაცვლელად შეცვალეთ ერთ-ერთი ენის სვეტი." },
   { key: "price", header: "ფასი", width: 11, required: true, help: "ჩვეულებრივი ფასი ლარში. სავალდებულოა ახალი პროდუქტისთვის." },
   { key: "salePrice", header: "ფასდაკლებული ფასი", width: 14, help: "ჩვეულებრივ ფასზე ნაკლები უნდა იყოს. ფასდაკლების მოსახსნელად ჩაწერეთ -" },
   { key: "stockQty", header: "რაოდენობა", width: 11, help: "მარაგის რაოდენობა. ცარიელი ახალ პროდუქტზე ნიშნავს, რომ რაოდენობა არ აღირიცხება." },
@@ -32,24 +34,22 @@ const COLUMNS = [
   { key: "featured", header: "პოპულარული", width: 12, list: "bool", help: "კი ან არა." },
   { key: "isNew", header: "ახალი", width: 8, list: "bool", help: "კი ან არა." },
   { key: "label", header: "იარლიყი", width: 16, help: "მოკლე წარწერა პროდუქტის ბარათზე." },
+  { key: "labelEn", header: "იარლიყი (EN)", width: 16, help: "ინგლისური წარწერა პროდუქტის ბარათზე." },
   { key: "subtitle", header: "ქვესათაური", width: 30, help: "მოკლე ტექსტი სახელის ქვეშ." },
+  { key: "subtitleEn", header: "ქვესათაური (EN)", width: 30, help: "ინგლისური ქვესათაური." },
   { key: "description", header: "აღწერა", width: 50, help: "პროდუქტის სრული აღწერა." },
+  { key: "descriptionEn", header: "აღწერა (EN)", width: 50, help: "ინგლისური სრული აღწერა." },
   { key: "specs", header: "მახასიათებლები", width: 50, help: "ფორმატი: ტიპი: 2-in-1; ფერი: შავი" },
+  { key: "specsEn", header: "მახასიათებლები (EN)", width: 50, help: "ფორმატი: Type: 2-in-1; Color: Black" },
   { key: "keywords", header: "საძიებო სიტყვები", width: 26, help: "დამატებითი სიტყვები საიტის ძიებისთვის." },
   { key: "colorName", header: "ფერი", width: 14, help: "ფერის სახელი, მაგ. შავი" },
+  { key: "colorNameEn", header: "ფერი (EN)", width: 14, help: "ფერის სახელი ინგლისურად, მაგ. Black" },
   { key: "colorHex", header: "ფერის კოდი", width: 11, help: "ფორმატი: #000000" },
+  { key: "optionLabel", header: "არჩევანის სათაური", width: 24, help: "მაგ. მოცულობა" },
+  { key: "optionLabelEn", header: "არჩევანის სათაური (EN)", width: 24, help: "მაგ. Capacity" },
   { key: "shippingClass", header: "ლოჯისტიკური კლასი", width: 18, list: "shipping", help: "ცარიელი ახალ პროდუქტზე ნიშნავს, რომ კლასი კატეგორიიდან მოდის." },
   { key: "images", header: "სურათები", width: 40, help: "სურათების https ბმულები, მძიმით გამოყოფილი. პირველი მთავარია." },
   { key: "sceneImage", header: "ინტერიერის სურათი", width: 30, help: "ერთი https ბმული." },
-  { key: "nameEn", header: "დასახელება (EN)", width: 38, help: "ინგლისური სახელი. ცარიელი = ქართული გამოჩნდება." },
-  { key: "labelEn", header: "იარლიყი (EN)", width: 16, help: "ინგლისური წარწერა პროდუქტის ბარათზე." },
-  { key: "subtitleEn", header: "ქვესათაური (EN)", width: 30, help: "ინგლისური ქვესათაური." },
-  { key: "descriptionEn", header: "აღწერა (EN)", width: 50, help: "ინგლისური სრული აღწერა." },
-  { key: "specsEn", header: "მახასიათებლები (EN)", width: 50, help: "ფორმატი: Type: 2-in-1; Color: Black" },
-  { key: "colorNameEn", header: "ფერი (EN)", width: 14, help: "ფერის სახელი ინგლისურად, მაგ. Black" },
-  { key: "optionLabel", header: "არჩევანის სათაური", width: 24, help: "მაგ. მოცულობა" },
-  { key: "optionLabelEn", header: "არჩევანის სათაური (EN)", width: 24, help: "მაგ. Capacity" },
-  { key: "categoryEn", header: "კატეგორია (EN)", width: 44, help: "აირჩიეთ არსებული კატეგორია ინგლისური სიიდან. კატეგორიის შესაცვლელად შეცვალეთ ერთ-ერთი ენის სვეტი." },
 ] as const;
 
 type ColumnKey = (typeof COLUMNS)[number]["key"];
@@ -196,13 +196,13 @@ export async function buildWorkbook(rows: Product[], cats: Category[], classes: 
   const lists = wb.addWorksheet(CATEGORY_SHEET);
   lists.columns = [
     { header: "კატეგორია", width: 60 },
-    { header: "ლოჯისტიკური კლასი", width: 30 },
     { header: "კატეგორია (EN)", width: 60 },
+    { header: "ლოჯისტიკური კლასი", width: 30 },
   ];
   lists.getRow(1).font = { bold: true };
   paths.forEach((c, i) => (lists.getCell(i + 2, 1).value = c.path));
-  paths.forEach((c, i) => (lists.getCell(i + 2, 3).value = c.pathEn));
-  classes.forEach((c, i) => (lists.getCell(i + 2, 2).value = classLabel(c)));
+  paths.forEach((c, i) => (lists.getCell(i + 2, 2).value = c.pathEn));
+  classes.forEach((c, i) => (lists.getCell(i + 2, 3).value = classLabel(c)));
 
   const help = wb.addWorksheet(HELP_SHEET);
   help.columns = [
@@ -217,7 +217,8 @@ export async function buildWorkbook(rows: Product[], cats: Category[], classes: 
     "ველის გასასუფთავებლად უჯრაში ჩაწერეთ - (ტირე).",
     "იმპორტი პროდუქტს არასდროს შლის. ფაილიდან ამოღებული სტრიქონი საიტზე უცვლელი რჩება.",
     "ჩაწერამდე ადმინი აჩვენებს, რა დაემატება და რა შეიცვლება.",
-    "(EN) სვეტები განკუთვნილია საიტის ინგლისური ვერსიისთვის (/en). ცარიელი უჯრის შემთხვევაში ქართული ტექსტი გამოჩნდება.",
+    "ლურჯი (EN) სვეტები შესაბამისი ქართული ველების გვერდითაა. არსებული პროდუქტის თარგმანისთვის მიუთითეთ ID ან SKU.",
+    "კატეგორია შეგიძლიათ აირჩიოთ ქართულ ან ინგლისურ სვეტში. ორივე სვეტი პროდუქტის ერთსა და იმავე კატეგორიას განსაზღვრავს.",
   ].forEach((t) => help.addRow(["შენიშვნა", t]));
 
   const column = (key: ColumnKey) => ws.getColumn(key).letter;
@@ -232,8 +233,8 @@ export async function buildWorkbook(rows: Product[], cats: Category[], classes: 
       },
     );
   if (paths.length) addList("category", `'${CATEGORY_SHEET}'!$A$2:$A$${paths.length + 1}`);
-  if (paths.length) addList("categoryEn", `'${CATEGORY_SHEET}'!$C$2:$C$${paths.length + 1}`);
-  if (classes.length) addList("shippingClass", `'${CATEGORY_SHEET}'!$B$2:$B$${classes.length + 1}`);
+  if (paths.length) addList("categoryEn", `'${CATEGORY_SHEET}'!$B$2:$B$${paths.length + 1}`);
+  if (classes.length) addList("shippingClass", `'${CATEGORY_SHEET}'!$C$2:$C$${classes.length + 1}`);
   for (const c of COLUMNS) if ("list" in c && c.list === "bool") addList(c.key, `"${YES},${NO}"`);
 
   return Buffer.from(await wb.xlsx.writeBuffer());
