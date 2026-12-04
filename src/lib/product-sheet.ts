@@ -5,7 +5,7 @@ import { slugify } from "./admin-shared";
 import type { categories, products, shippingClasses, ProductEn } from "../db/schema";
 
 type Product = typeof products.$inferSelect;
-type Category = Pick<typeof categories.$inferSelect, "id" | "name" | "parentId" | "sortOrder">;
+type Category = Pick<typeof categories.$inferSelect, "id" | "name" | "parentId" | "sortOrder" | "en">;
 type ShippingClass = Pick<typeof shippingClasses.$inferSelect, "id" | "name" | "code">;
 export type ProductValues = Partial<typeof products.$inferInsert>;
 
@@ -49,11 +49,13 @@ const COLUMNS = [
   { key: "colorNameEn", header: "ფერი (EN)", width: 14, help: "ფერის სახელი ინგლისურად, მაგ. Black" },
   { key: "optionLabel", header: "არჩევანის სათაური", width: 24, help: "მაგ. მოცულობა" },
   { key: "optionLabelEn", header: "არჩევანის სათაური (EN)", width: 24, help: "მაგ. Capacity" },
+  { key: "categoryEn", header: "კატეგორია (EN)", width: 44, help: "აირჩიეთ არსებული კატეგორია ინგლისური სიიდან. კატეგორიის შესაცვლელად შეცვალეთ ერთ-ერთი ენის სვეტი." },
 ] as const;
 
 type ColumnKey = (typeof COLUMNS)[number]["key"];
 
 const ENGLISH_HEADERS: [string, ColumnKey][] = [
+  ["category", "categoryEn"],
   ["name", "nameEn"],
   ["product name", "nameEn"],
   ["label", "labelEn"],
@@ -94,17 +96,19 @@ const CHANGE_LABELS: Record<string, string> = {
 
 /** ბავშვი კატეგორიები მშობლის შემდეგ, სრული გზით: „სექცია > ჯგუფი > ქვეკატეგორია“. */
 function categoryPaths(cats: Category[]) {
-  const out: { id: number; path: string; name: string }[] = [];
-  const walk = (parentId: number | null, prefix: string) =>
+  const out: { id: number; path: string; name: string; pathEn: string; nameEn: string }[] = [];
+  const walk = (parentId: number | null, prefix: string, prefixEn: string) =>
     cats
       .filter((c) => c.parentId === parentId)
       .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
       .forEach((c) => {
         const path = prefix ? `${prefix} > ${c.name}` : c.name;
-        out.push({ id: c.id, path, name: c.name });
-        walk(c.id, path);
+        const nameEn = c.en?.name?.trim() || c.name;
+        const pathEn = prefixEn ? `${prefixEn} > ${nameEn}` : nameEn;
+        out.push({ id: c.id, path, name: c.name, pathEn, nameEn });
+        walk(c.id, path, pathEn);
       });
-  walk(null, "");
+  walk(null, "", "");
   return out;
 }
 
@@ -116,7 +120,7 @@ const specsToText = (specs: Product["specs"]) => {
 /** სახელი ცარიელია → კოდი (XS, L, XL...) */
 const classLabel = (c: ShippingClass) => c.name.trim() || c.code;
 
-function productToRow(p: Product, categoryPath: Map<number, string>, className: Map<number, string>) {
+function productToRow(p: Product, categoryPath: Map<number, ReturnType<typeof categoryPaths>[number]>, className: Map<number, string>) {
   const hasSale = p.oldPrice != null && p.oldPrice > p.price;
   const bool = (v: boolean) => (v ? YES : NO);
   const row: Record<ColumnKey, string | number | null> = {
@@ -124,7 +128,8 @@ function productToRow(p: Product, categoryPath: Map<number, string>, className: 
     name: p.name,
     sku: p.sku,
     brand: p.brand,
-    category: p.categoryId ? (categoryPath.get(p.categoryId) ?? "") : "",
+    category: p.categoryId ? (categoryPath.get(p.categoryId)?.path ?? "") : "",
+    categoryEn: p.categoryId ? (categoryPath.get(p.categoryId)?.pathEn ?? "") : "",
     price: hasSale ? p.oldPrice : p.price,
     salePrice: hasSale ? p.price : null,
     stockQty: p.stockQty,
@@ -183,7 +188,7 @@ export async function buildWorkbook(rows: Product[], cats: Category[], classes: 
   });
 
   const paths = categoryPaths(cats);
-  const categoryPath = new Map(paths.map((c) => [c.id, c.path]));
+  const categoryPath = new Map(paths.map((c) => [c.id, c]));
   const className = new Map(classes.map((c) => [c.id, classLabel(c)]));
   for (const p of rows) ws.addRow(productToRow(p, categoryPath, className));
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: COLUMNS.length } };
@@ -192,9 +197,11 @@ export async function buildWorkbook(rows: Product[], cats: Category[], classes: 
   lists.columns = [
     { header: "კატეგორია", width: 60 },
     { header: "ლოჯისტიკური კლასი", width: 30 },
+    { header: "კატეგორია (EN)", width: 60 },
   ];
   lists.getRow(1).font = { bold: true };
   paths.forEach((c, i) => (lists.getCell(i + 2, 1).value = c.path));
+  paths.forEach((c, i) => (lists.getCell(i + 2, 3).value = c.pathEn));
   classes.forEach((c, i) => (lists.getCell(i + 2, 2).value = classLabel(c)));
 
   const help = wb.addWorksheet(HELP_SHEET);
@@ -225,6 +232,7 @@ export async function buildWorkbook(rows: Product[], cats: Category[], classes: 
       },
     );
   if (paths.length) addList("category", `'${CATEGORY_SHEET}'!$A$2:$A$${paths.length + 1}`);
+  if (paths.length) addList("categoryEn", `'${CATEGORY_SHEET}'!$C$2:$C$${paths.length + 1}`);
   if (classes.length) addList("shippingClass", `'${CATEGORY_SHEET}'!$B$2:$B$${classes.length + 1}`);
   for (const c of COLUMNS) if ("list" in c && c.list === "bool") addList(c.key, `"${YES},${NO}"`);
 
@@ -407,6 +415,13 @@ export function planImport(sheet: SheetRow[], existing: Product[], cats: Categor
   const pathToId = new Map(paths.map((c) => [c.path.toLowerCase(), c.id]));
   const nameToIds = new Map<string, number[]>();
   for (const c of paths) nameToIds.set(c.name.toLowerCase(), [...(nameToIds.get(c.name.toLowerCase()) ?? []), c.id]);
+  const categoryKey = (s: string) => s.toLowerCase().replace(/\s*>\s*/g, " > ");
+  const enToIds = new Map<string, number[]>();
+  for (const c of paths) {
+    for (const key of new Set([categoryKey(c.pathEn), categoryKey(c.nameEn)])) {
+      enToIds.set(key, [...(enToIds.get(key) ?? []), c.id]);
+    }
+  }
   const classToId = new Map(classes.flatMap((c) => [[classLabel(c).toLowerCase(), c.id], [c.code.toLowerCase(), c.id]] as const));
   const slugs = new Set(existing.map((p) => p.slug));
   const usedIds = new Set<number>();
@@ -479,14 +494,24 @@ export function planImport(sheet: SheetRow[], existing: Product[], cats: Categor
     bool("featured", "featured", "პოპულარული");
     bool("isNew", "isNew", "ახალი");
 
+    let categoryId: number | undefined;
     if (cells.category !== undefined) {
-      const key = cells.category.toLowerCase().replace(/\s*>\s*/g, " > ");
+      const key = categoryKey(cells.category);
       const byName = nameToIds.get(key) ?? [];
       const id = pathToId.get(key) ?? (byName.length === 1 ? byName[0] : undefined);
-      if (id !== undefined) values.categoryId = id;
+      if (id !== undefined) categoryId = id;
       else if (byName.length > 1) errors.push(`კატეგორია „${cells.category}“ რამდენიმეა. აირჩიეთ სიიდან სრული გზით`);
       else errors.push(`კატეგორია „${cells.category}“ ვერ მოიძებნა`);
-    } else if (!current) errors.push("კატეგორია სავალდებულოა");
+    }
+    if (cells.categoryEn !== undefined) {
+      const matches = enToIds.get(categoryKey(cells.categoryEn)) ?? [];
+      const id = categoryId !== undefined && matches.includes(categoryId) ? categoryId : matches.length === 1 ? matches[0] : undefined;
+      if (id === undefined) errors.push(`კატეგორია (EN) „${cells.categoryEn}“ ერთმნიშვნელოვნად ვერ მოიძებნა. აირჩიეთ სიიდან სრული გზით`);
+      else if (categoryId === undefined || categoryId === current?.categoryId) categoryId = id;
+      else if (id !== categoryId && id !== current?.categoryId) errors.push("ქართული და ინგლისური კატეგორიები ერთმანეთს არ ემთხვევა");
+    }
+    if (categoryId !== undefined) values.categoryId = categoryId;
+    else if (!current && cells.category === undefined && cells.categoryEn === undefined) errors.push("კატეგორია სავალდებულოა");
 
     // ფასი: ფაილში ჩვეულებრივი + ფასდაკლებული; ბაზაში price = მიმდინარე, oldPrice = გადახაზული
     const curSale = current && current.oldPrice != null && current.oldPrice > current.price ? current.price : null;
