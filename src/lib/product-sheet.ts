@@ -47,9 +47,24 @@ const COLUMNS = [
   { key: "descriptionEn", header: "აღწერა (EN)", width: 50, help: "ინგლისური სრული აღწერა." },
   { key: "specsEn", header: "მახასიათებლები (EN)", width: 50, help: "ფორმატი: Type: 2-in-1; Color: Black" },
   { key: "colorNameEn", header: "ფერი (EN)", width: 14, help: "ფერის სახელი ინგლისურად, მაგ. Black" },
+  { key: "optionLabel", header: "არჩევანის სათაური", width: 24, help: "მაგ. მოცულობა" },
+  { key: "optionLabelEn", header: "არჩევანის სათაური (EN)", width: 24, help: "მაგ. Capacity" },
 ] as const;
 
 type ColumnKey = (typeof COLUMNS)[number]["key"];
+
+const ENGLISH_HEADERS: [string, ColumnKey][] = [
+  ["name", "nameEn"],
+  ["product name", "nameEn"],
+  ["label", "labelEn"],
+  ["subtitle", "subtitleEn"],
+  ["description", "descriptionEn"],
+  ["specifications", "specsEn"],
+  ["specs", "specsEn"],
+  ["color", "colorNameEn"],
+  ["colour", "colorNameEn"],
+  ["option label", "optionLabelEn"],
+];
 
 const CHANGE_LABELS: Record<string, string> = {
   name: "დასახელება",
@@ -70,6 +85,7 @@ const CHANGE_LABELS: Record<string, string> = {
   keywords: "საძიებო სიტყვები",
   colorName: "ფერი",
   colorHex: "ფერის კოდი",
+  optionLabel: "არჩევანის სათაური",
   shippingClassId: "ლოჯისტიკური კლასი",
   images: "სურათები",
   sceneImage: "ინტერიერის სურათი",
@@ -132,6 +148,8 @@ function productToRow(p: Product, categoryPath: Map<number, string>, className: 
     descriptionEn: p.en?.description ?? "",
     specsEn: p.en?.specs?.length ? specsToText(p.en.specs) : "",
     colorNameEn: p.en?.colorName ?? "",
+    optionLabel: p.optionLabel,
+    optionLabelEn: p.en?.optionLabel ?? "",
   };
   return row;
 }
@@ -244,13 +262,23 @@ export async function parseWorkbook(data: ArrayBuffer): Promise<{ ok: true; rows
   const ws = wb.getWorksheet(SHEET) ?? wb.worksheets[0];
   if (!ws) return { ok: false, error: "ფაილში ფურცელი ვერ მოიძებნა" };
 
-  const byHeader = new Map<string, ColumnKey>(COLUMNS.map((c) => [c.header, c.key]));
+  const byHeader = new Map<string, ColumnKey>(COLUMNS.map((c) => [c.header.toLowerCase(), c.key]));
+  for (const [header, key] of ENGLISH_HEADERS) {
+    byHeader.set(header, key);
+    byHeader.set(`${header} (en)`, key);
+  }
   const columnOf = new Map<number, ColumnKey>();
+  const found = new Set<ColumnKey>();
+  let duplicateHeader = "";
   ws.getRow(1).eachCell((cell, col) => {
-    const key = byHeader.get(cellText(cell.value).replace(/\*/g, "").trim());
-    if (key) columnOf.set(col, key);
+    const header = cellText(cell.value).replace(/\*/g, "").trim();
+    const key = byHeader.get(header.toLowerCase());
+    if (!key) return;
+    if (found.has(key)) duplicateHeader = header;
+    found.add(key);
+    columnOf.set(col, key);
   });
-  const found = new Set(columnOf.values());
+  if (duplicateHeader) return { ok: false, error: `სვეტი დუბლირებულია: ${duplicateHeader}` };
   if (!found.has("id") && !found.has("sku") && !found.has("name"))
     return { ok: false, error: "სვეტები ვერ მოიძებნა. გამოიყენეთ გადმოწერილი შაბლონი" };
 
@@ -443,6 +471,7 @@ export function planImport(sheet: SheetRow[], existing: Product[], cats: Categor
     text("label", "label", 120, "იარლიყი");
     text("subtitle", "subtitle", 300, "ქვესათაური");
     text("description", "description", 20000, "აღწერა");
+    text("optionLabel", "optionLabel", 60, "არჩევანის სათაური");
     text("keywords", "keywords", 1000, "საძიებო სიტყვები");
     text("colorName", "colorName", 80, "ფერი");
     bool("inStock", "inStock", "მარაგშია");
@@ -528,7 +557,8 @@ export function planImport(sheet: SheetRow[], existing: Product[], cats: Categor
       cells.subtitleEn !== undefined ||
       cells.descriptionEn !== undefined ||
       cells.specsEn !== undefined ||
-      cells.colorNameEn !== undefined;
+      cells.colorNameEn !== undefined ||
+      cells.optionLabelEn !== undefined;
 
     if (hasEnInput) {
       const baseEn: ProductEn = current?.en ? { ...current.en } : {};
@@ -570,6 +600,11 @@ export function planImport(sheet: SheetRow[], existing: Product[], cats: Categor
         else baseEn.specs = specs;
       }
 
+      if (cells.optionLabelEn === CLEAR) delete baseEn.optionLabel;
+      else if (cells.optionLabelEn !== undefined) {
+        if (cells.optionLabelEn.length > 60) errors.push("არჩევანის სათაური (EN): მაქსიმუმ 60 სიმბოლო");
+        else baseEn.optionLabel = cells.optionLabelEn;
+      }
       values.en = cleanEn(baseEn);
     } else if (!current) {
       values.en = {};
