@@ -17,11 +17,10 @@ export async function EntitySeoBox(props: Props) {
     const p = props.row;
     const [cat] = p.categoryId ? await db.select({ name: categories.name, en: categories.en }).from(categories).where(eq(categories.id, p.categoryId)) : [];
     const common = { brand: p.brand, price: String(p.price), sku: p.sku };
-    const specs = (list: { label: string; value: string }[]) => list.map((x) => `${x.label}: ${x.value}`).join(", ");
     type = "product";
     path = productHref(p);
-    ka = { ...common, specs: specs(p.specs), title: p.name, excerpt: p.description || p.subtitle, category: cat?.name };
-    en = { ...common, specs: specs(p.en?.specs?.length ? p.en.specs : p.specs), title: p.en?.name || p.name, excerpt: p.en?.description || p.description || p.subtitle, category: cat?.en?.name || cat?.name };
+    ka = { ...common, title: p.name, excerpt: p.description || p.subtitle, category: cat?.name };
+    en = { ...common, title: p.en?.name || p.name, excerpt: p.en?.description || p.description || p.subtitle, category: cat?.en?.name || cat?.name };
   } else if (props.kind === "category") {
     const c = props.row;
     const catalog = await getCatalog("ka");
