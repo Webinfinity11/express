@@ -63,7 +63,7 @@ const entitySchema = z.object({
   ogImage: img.optional(),
   canonical: z.union([z.literal(""), z.url({ protocol: /^https?$/ }), z.string().regex(/^\/[^/]?/)]).optional(),
   noindex: z.boolean().optional(),
-  en: z.object({ title: str(200).optional(), description: str(400).optional() }).optional(),
+  en: z.object({ title: str(200).optional(), description: str(400).optional(), focusKeyword: str(120).optional() }).optional(),
 });
 
 /** ცარიელ ველებს ვშლით: ცარიელი = შაბლონი */
@@ -71,7 +71,7 @@ function clean(seo: z.infer<typeof entitySchema>): EntitySeo {
   const out: EntitySeo = {};
   for (const k of ["title", "description", "focusKeyword", "ogImage", "canonical"] as const) if (seo[k]) out[k] = seo[k];
   if (seo.noindex) out.noindex = true;
-  const en = { ...(seo.en?.title && { title: seo.en.title }), ...(seo.en?.description && { description: seo.en.description }) };
+  const en = { ...(seo.en?.title && { title: seo.en.title }), ...(seo.en?.description && { description: seo.en.description }), ...(seo.en?.focusKeyword && { focusKeyword: seo.en.focusKeyword }) };
   if (Object.keys(en).length) out.en = en;
   return out;
 }

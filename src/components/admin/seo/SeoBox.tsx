@@ -35,7 +35,8 @@ export function SeoBox({
   const en = lang === "en";
   const title = (en ? seo.en?.title : seo.title) ?? "";
   const description = (en ? seo.en?.description : seo.description) ?? "";
-  const setText = (k: "title" | "description", v: string) =>
+  const focusKeyword = (en ? seo.en?.focusKeyword : seo.focusKeyword) ?? "";
+  const setText = (k: "title" | "description" | "focusKeyword", v: string) =>
     setSeo((s) => (en ? { ...s, en: { ...s.en, [k]: v } } : { ...s, [k]: v }));
 
   // EN ცარიელი → ქართული ჩანაწერის ველი → შაბლონი
@@ -50,7 +51,7 @@ export function SeoBox({
     });
   }
 
-  const kw = (seo.focusKeyword ?? "").trim().toLowerCase();
+  const kw = focusKeyword.trim().toLowerCase();
   const checks: [boolean, string][] = [
     [effTitle.length >= 30 && effTitle.length <= 60, `Title-ის სიგრძე ${effTitle.length} (რეკომენდებული 30–60)`],
     [effDesc.length >= 100 && effDesc.length <= 160, `Description-ის სიგრძე ${effDesc.length} (რეკომენდებული 100–160)`],
@@ -109,7 +110,7 @@ export function SeoBox({
           <Counter label="Meta Description" value={description} max={160} placeholder={en ? seo.description || defaults.en.description : defaults.ka.description} onChange={(v) => setText("description", v)} multiline />
           <label className="block">
             <span className="block text-sm font-semibold mb-1.5">Focus Keyword</span>
-            <input value={seo.focusKeyword ?? ""} onChange={(e) => setSeo({ ...seo, focusKeyword: e.target.value })} className={inputCls} placeholder="მაგ. სარეცხი მანქანა" />
+            <input value={focusKeyword} onChange={(e) => setText("focusKeyword", e.target.value)} className={inputCls} placeholder={en ? "e.g. washing machine" : "მაგ. სარეცხი მანქანა"} />
           </label>
           <ul className="grid gap-1 text-sm">
             {checks.map(([ok, text]) => (

@@ -15,7 +15,7 @@ export type EntitySeo = {
   ogImage?: string;
   canonical?: string;
   noindex?: boolean;
-  en?: { title?: string; description?: string };
+  en?: { title?: string; description?: string; focusKeyword?: string };
 };
 const seo = () => jsonb("seo").$type<EntitySeo>().notNull().default({});
 const en = <T,>() => jsonb("en").$type<T>().notNull().default({} as T);
