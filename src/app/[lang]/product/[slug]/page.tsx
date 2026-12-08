@@ -35,6 +35,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/product/[s
     vars: {
       title: p.name,
       excerpt: p.desc || p.subtitle,
+      specs: p.specs.map(([k, v]) => `${k}: ${v}`).join(", "),
       category: category?.name,
       brand: p.brand,
       price: String(p.price),

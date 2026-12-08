@@ -14,7 +14,7 @@ const TYPE_LABELS: Record<SeoType, [string, string]> = {
   page: ["გვერდები", "/about-us, /delivery..."],
 };
 
-const SAMPLE = { title: "Bosch სარეცხი მანქანა WAN24", excerpt: "წინა ჩატვირთვის სარეცხი მანქანა 8 კგ...", category: "სარეცხი მანქანები", brand: "Bosch", price: "1299", sku: "WAN24", count: "42" };
+const SAMPLE = { title: "Bosch სარეცხი მანქანა WAN24", excerpt: "წინა ჩატვირთვის სარეცხი მანქანა 8 კგ...", specs: "ტევადობა: 8 კგ, ბრუნი: 1200, ენერგოკლასი: A", category: "სარეცხი მანქანები", brand: "Bosch", price: "1299", sku: "WAN24", count: "42" };
 
 export function SeoSettingsForm({ initial, section }: { initial: SeoSettings; section: "titles" | "sitemap" }) {
   const [s, setS] = useState(initial);

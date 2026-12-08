@@ -55,7 +55,8 @@ export function resolveSeo(s: SeoSettings, { lang, type, vars = {}, override }: 
   const tplDesc = (en && t.descriptionEn.trim()) || t.description;
   const ownTitle = (en ? override?.en?.title?.trim() : "") || (!en ? override?.title?.trim() : "");
   const ownDesc = (en ? override?.en?.description?.trim() : "") || (!en ? override?.description?.trim() : "");
-  const v = { ...vars, excerpt: vars.excerpt ? excerpt(vars.excerpt) : "" };
+  const text = vars.excerpt ? excerpt(vars.excerpt) : "";
+  const v = { ...vars, excerpt: text, specs: vars.specs ? excerpt(vars.specs) : text };
   return {
     title: renderTemplate(ownTitle || tplTitle, v, s),
     description: excerpt(renderTemplate(ownDesc || tplDesc, v, s), 300),

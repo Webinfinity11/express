@@ -92,13 +92,14 @@ export function mergeSeoSettings(raw: unknown): SeoSettings {
   };
 }
 
-export type TemplateVars = Partial<Record<"title" | "excerpt" | "category" | "brand" | "price" | "sku" | "count", string>>;
+export type TemplateVars = Partial<Record<"title" | "excerpt" | "category" | "brand" | "price" | "sku" | "count" | "specs", string>>;
 
 export const TEMPLATE_VARS: [string, string][] = [
   ["%title%", "ჩანაწერის სახელი (პროდუქტი, კატეგორია, გვერდი)"],
   ["%sitename%", "საიტის სახელი"],
   ["%sep%", "გამყოფი სიმბოლო"],
   ["%excerpt%", "აღწერის დასაწყისი (160 სიმბოლო)"],
+  ["%specs%", "პროდუქტის მახასიათებლები (160 სიმბოლო; თუ არ აქვს, აღწერა)"],
   ["%category%", "პროდუქტის კატეგორია"],
   ["%brand%", "ბრენდი"],
   ["%price%", "ფასი (₾)"],
