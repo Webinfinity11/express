@@ -274,6 +274,15 @@ const categorySchema = z.object({
   sortOrder: z.coerce.number().int().min(-1000).max(1000),
   en: z.object({ name: enText(120) }).optional(),
   filters: z.array(z.string().max(120)).max(60).nullable().optional(),
+  banner: z
+    .object({
+      image: z.union([z.literal(""), imageUrl]),
+      title: enText(80),
+      accent: enText(80),
+      text: enText(160),
+      en: z.object({ title: enText(80), accent: enText(80), text: enText(160) }),
+    })
+    .optional(),
 });
 export type CategoryInput = z.input<typeof categorySchema>;
 
@@ -302,6 +311,8 @@ export async function saveCategory(id: number | null, input: CategoryInput): Pro
     sortOrder: d.sortOrder,
     ...(d.en && { en: cleanEn(d.en) }),
     ...(d.filters !== undefined && { filters: d.filters }),
+    // სურათის ან რომელიმე ტექსტის გარეშე ბანერი არ ინახება
+    ...(d.banner && { banner: d.banner.image || d.banner.title || d.banner.accent || d.banner.text ? d.banner : null }),
   };
   let categoryId = id;
   if (id) await db.update(categories).set(values).where(eq(categories.id, id));

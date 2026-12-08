@@ -154,6 +154,14 @@ function mapCatalog(
       showOnHome: c.showOnHome,
       showInMenu: c.showInMenu,
       filters: c.filters ?? null,
+      banner: c.banner
+        ? {
+            image: c.banner.image ?? "",
+            title: pick(lang, c.banner.title ?? "", c.banner.en?.title),
+            accent: pick(lang, c.banner.accent ?? "", c.banner.en?.accent),
+            text: pick(lang, c.banner.text ?? "", c.banner.en?.text),
+          }
+        : null,
     })),
     brands: brandRows.filter((b) => b.showInStrip).map((b) => ({ name: b.name, logo: b.logo })),
   };

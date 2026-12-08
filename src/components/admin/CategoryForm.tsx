@@ -47,6 +47,15 @@ export function CategoryForm({
   };
   const [shippingClassId, setShippingClassId] = useState<number | null>(category?.shippingClassId ?? null);
 
+  const b = category?.banner;
+  const [banner, setBanner] = useState({
+    image: b?.image ?? "",
+    title: b?.title ?? "",
+    accent: b?.accent ?? "",
+    text: b?.text ?? "",
+    en: { title: b?.en?.title ?? "", accent: b?.en?.accent ?? "", text: b?.en?.text ?? "" },
+  });
+
   // კატეგორია საკუთარ თავში ან ქვეკატეგორიაში ვერ გადავა
   const branch = new Set<number>(category ? [category.id] : []);
   for (let grew = branch.size > 0; grew; ) {
@@ -70,7 +79,7 @@ export function CategoryForm({
   const save = () =>
     start(async () => {
       setMessage(null);
-      const res = await saveCategory(category?.id ?? null, { name, slug, parentId, image: image || null, showOnHome, showInMenu, shippingClassId, sortOrder, filters, en: { name: nameEn } });
+      const res = await saveCategory(category?.id ?? null, { name, slug, parentId, image: image || null, showOnHome, showInMenu, shippingClassId, sortOrder, filters, en: { name: nameEn }, banner });
       if (!res.ok) return setMessage({ ok: false, text: res.error });
       setMessage({ ok: true, text: "შენახულია ✓" });
       if (!category) router.replace(`/admin/categories/${res.id}`);
@@ -141,6 +150,32 @@ export function CategoryForm({
             <span className="block text-sm font-semibold mb-1.5">სურათი</span>
             <SingleImage value={image} onChange={setImage} />
             <p className="text-xs text-slate-500 mt-2">რეკომენდებულია გამჭვირვალე ფონით (PNG/WEBP), პროდუქტის ფოტო.</p>
+          </div>
+          <div className="border-t border-slate-200 pt-4 grid gap-4">
+            <div>
+              <h3 className="font-bold mb-1">ბანერი მაღაზიაში</h3>
+              <p className="text-sm text-slate-500">ჩანს ამ კატეგორიის გვერდის თავში. თუ ყველაფერი ცარიელია, ბანერი არ გამოჩნდება.</p>
+            </div>
+            <div>
+              <span className="block text-sm font-semibold mb-1.5">ბანერის სურათი</span>
+              <SingleImage value={banner.image} onChange={(image) => setBanner((x) => ({ ...x, image }))} />
+            </div>
+            {(
+              [
+                ["title", "სათაური", "ცარიელი = კატეგორიის დასახელება"],
+                ["accent", "სათაურის ნარინჯისფერი ნაწილი", "მეორე ხაზზე"],
+                ["text", "ქვედა ტექსტი", ""],
+              ] as const
+            ).map(([k, label, hint]) => (
+              <div key={k} className="grid sm:grid-cols-2 gap-4">
+                <Field label={label} hint={hint}>
+                  <input value={banner[k]} onChange={(e) => setBanner((x) => ({ ...x, [k]: e.target.value }))} className={inputCls} />
+                </Field>
+                <Field label={`${label} (English)`} hint="ცარიელი = ქართული ჩანს">
+                  <input value={banner.en[k]} onChange={(e) => setBanner((x) => ({ ...x, en: { ...x.en, [k]: e.target.value } }))} className={inputCls} lang="en" />
+                </Field>
+              </div>
+            ))}
           </div>
           {category && (
             <div className="border-t border-slate-200 pt-4">

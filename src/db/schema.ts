@@ -17,6 +17,8 @@ export type EntitySeo = {
   noindex?: boolean;
   en?: { title?: string; description?: string; focusKeyword?: string };
 };
+/** მაღაზიის ბანერი კატეგორიაზე; ცარიელი = ბანერი არ ჩანს */
+export type CategoryBanner = { image?: string; title?: string; accent?: string; text?: string; en?: { title?: string; accent?: string; text?: string } };
 const seo = () => jsonb("seo").$type<EntitySeo>().notNull().default({});
 const en = <T,>() => jsonb("en").$type<T>().notNull().default({} as T);
 export type OrderLine = {
@@ -60,6 +62,7 @@ export const categories = pgTable(
     seo: seo(),
     // მაღაზიის ფილტრები ამ კატეგორიაში (ჩართული გასაღებები); null = ავტომატური
     filters: jsonb("filters").$type<string[] | null>(),
+    banner: jsonb("banner").$type<CategoryBanner | null>(),
     // null = მშობელი კატეგორიის ლოჯისტიკური კლასი
     shippingClassId: integer("shipping_class_id").references(() => shippingClasses.id, { onDelete: "set null" }),
     sortOrder: integer("sort_order").notNull().default(0),

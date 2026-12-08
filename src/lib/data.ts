@@ -75,7 +75,7 @@ export function youtubeId(url: string | null | undefined): string | null {
 
 export type ShipClass = { code: string; tbilisi: number; regions: number };
 
-export type Category = { id: string; name: string; image: string; parent: string | null; showOnHome: boolean; showInMenu: boolean; filters: string[] | null };
+export type Category = { id: string; name: string; image: string; parent: string | null; showOnHome: boolean; showInMenu: boolean; filters: string[] | null; banner?: { image: string; title: string; accent: string; text: string } | null };
 export type Brand = { name: string; logo: string | null };
 export type Catalog<P extends CatalogProduct = Product> = { products: P[]; categories: Category[]; brands: Brand[] };
 

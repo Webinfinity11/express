@@ -208,6 +208,8 @@ export function Shop({ products: RAW_PRODUCTS }: { products: CatalogProduct[] })
   for (const [k, l] of [["sale", t("ფასდაკლებით")], ["new", t("ახალი")], ["favorites", t("ფავორიტები")]] as [Flag, string][])
     if (f[k]) chips.push([k, l, () => update({ [k]: false })]);
 
+  const heroCat = categories.find((c) => c.id === f.category);
+  const banner = heroCat?.banner;
   const subCats = f.category === "all" ? [] : CATEGORIES.filter((c) => c.parent === f.category);
   const filtered = f.brands.length > 0 || f.attrs.length > 0 || f.min !== PRICE_MIN || f.max !== PRICE_MAX || f.sale || f.new || f.favorites;
   const showSubs = subCats.length > 0 && !f.all && !f.q && !filtered;
@@ -343,23 +345,47 @@ export function Shop({ products: RAW_PRODUCTS }: { products: CatalogProduct[] })
 
   return (
     <main id="main" className="wrap internal-main shop-page">
-      <section className="shop-hero">
-        <div className="shop-hero-copy">
-          <span className="eyebrow">HOME &amp; KITCHEN / THE COLLECTION</span>
-          <h1>
-            {t("ტექნიკა თქვენი")}
-            <br />
-            <span>{t("ყოველდღიურობისთვის.")}</span>
-          </h1>
-          <p>{t("თქვენი სახლი. თქვენი არჩევანი. Express Mix.")}</p>
-          <span className="collection-caption">
-            {t("{n} პროდუქტი", { n: PRODUCTS.length })} <i></i> {t("{n} კატეგორია", { n: STRIP.length })}
-          </span>
-        </div>
-        <div className="shop-hero-photo">
-          <img src="/images/hero-washer.webp" alt={t("სარეცხი მანქანა სახლის ინტერიერში")} fetchPriority="high" />
-        </div>
-      </section>
+      {f.category === "all" ? (
+        <section className="shop-hero">
+          <div className="shop-hero-copy">
+            <span className="eyebrow">HOME &amp; KITCHEN / THE COLLECTION</span>
+            <h1>
+              {t("ტექნიკა თქვენი")}
+              <br />
+              <span>{t("ყოველდღიურობისთვის.")}</span>
+            </h1>
+            <p>{t("თქვენი სახლი. თქვენი არჩევანი. Express Mix.")}</p>
+            <span className="collection-caption">
+              {t("{n} პროდუქტი", { n: PRODUCTS.length })} <i></i> {t("{n} კატეგორია", { n: STRIP.length })}
+            </span>
+          </div>
+          <div className="shop-hero-photo">
+            <img src="/images/hero-washer.webp" alt={t("სარეცხი მანქანა სახლის ინტერიერში")} fetchPriority="high" />
+          </div>
+        </section>
+      ) : heroCat && banner ? (
+        <section className="shop-hero">
+          <div className="shop-hero-copy">
+            <h1>
+              {banner.title || heroCat.name}
+              {banner.accent && (
+                <>
+                  <br />
+                  <span>{banner.accent}</span>
+                </>
+              )}
+            </h1>
+            {banner.text && <p>{banner.text}</p>}
+          </div>
+          {banner.image && (
+            <div className="shop-hero-photo">
+              <img src={banner.image} alt={heroCat.name} fetchPriority="high" style={{ objectPosition: "center" }} />
+            </div>
+          )}
+        </section>
+      ) : (
+        <h1 className="sr-only">{heroCat?.name}</h1>
+      )}
 
       <div className="catalog-layout">
         <div id="filterHome">{sidebar}</div>
