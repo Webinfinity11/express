@@ -345,25 +345,7 @@ export function Shop({ products: RAW_PRODUCTS }: { products: CatalogProduct[] })
 
   return (
     <main id="main" className="wrap internal-main shop-page">
-      {f.category === "all" ? (
-        <section className="shop-hero">
-          <div className="shop-hero-copy">
-            <span className="eyebrow">HOME &amp; KITCHEN / THE COLLECTION</span>
-            <h1>
-              {t("ტექნიკა თქვენი")}
-              <br />
-              <span>{t("ყოველდღიურობისთვის.")}</span>
-            </h1>
-            <p>{t("თქვენი სახლი. თქვენი არჩევანი. Express Mix.")}</p>
-            <span className="collection-caption">
-              {t("{n} პროდუქტი", { n: PRODUCTS.length })} <i></i> {t("{n} კატეგორია", { n: STRIP.length })}
-            </span>
-          </div>
-          <div className="shop-hero-photo">
-            <img src="/images/hero-washer.webp" alt={t("სარეცხი მანქანა სახლის ინტერიერში")} fetchPriority="high" />
-          </div>
-        </section>
-      ) : heroCat && banner ? (
+      {heroCat && banner ? (
         <section className="shop-hero">
           <div className="shop-hero-copy">
             <h1>
@@ -384,7 +366,25 @@ export function Shop({ products: RAW_PRODUCTS }: { products: CatalogProduct[] })
           )}
         </section>
       ) : (
-        <h1 className="sr-only">{heroCat?.name}</h1>
+        <section className="shop-hero">
+          <div className="shop-hero-copy">
+            <span className="eyebrow">HOME &amp; KITCHEN / THE COLLECTION</span>
+            <h1>
+              {t("ტექნიკა თქვენი")}
+              <br />
+              <span>{t("ყოველდღიურობისთვის.")}</span>
+            </h1>
+            <p>{t("თქვენი სახლი. თქვენი არჩევანი. Express Mix.")}</p>
+            <span className="collection-caption">
+              {t("{n} პროდუქტი", { n: PRODUCTS.length })} <i></i> {t("{n} კატეგორია", { n: STRIP.length })}
+            </span>
+          </div>
+          {f.category === "all" && (
+            <div className="shop-hero-photo">
+              <img src="/images/hero-washer.webp" alt={t("სარეცხი მანქანა სახლის ინტერიერში")} fetchPriority="high" />
+            </div>
+          )}
+        </section>
       )}
 
       <div className="catalog-layout">
