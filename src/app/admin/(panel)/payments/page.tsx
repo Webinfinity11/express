@@ -10,6 +10,7 @@ import { Card, PageTitle } from "@/components/admin/ui";
 
 const MESSAGES: Record<string, [string, string]> = {
   connected: ["bg-green-50 text-green-800 border-green-200", "შენახულია — ბანკთან კავშირი წარმატებულია ✓"],
+  "loan-auth-failed": ["bg-red-50 text-red-800 border-red-200", "შენახულია. ბარათის გასაღებები მუშაობს, მაგრამ ბანკმა განვადების Client ID / Secret Key ვერ დაადასტურა."],
   "auth-failed": ["bg-red-50 text-red-800 border-red-200", "შენახულია, მაგრამ ბანკმა გასაღებები ვერ დაადასტურა — გადაამოწმეთ Client ID და Secret Key."],
   saved: ["bg-slate-50 text-slate-700 border-slate-200", "შენახულია."],
   "flitt-connected": ["bg-green-50 text-green-800 border-green-200", "Flitt: შენახულია — კავშირი წარმატებულია ✓"],
@@ -24,7 +25,8 @@ export default async function PaymentsAdmin({ searchParams }: PageProps<"/admin/
   const sp = await searchParams;
   const r = sp.r;
   const [row] = await db.select().from(settings).where(eq(settings.key, BOG_SETTINGS_KEY));
-  const v = (row?.value ?? {}) as { enabled?: boolean; loanEnabled?: boolean; clientId?: string; clientSecret?: string };
+  const v = (row?.value ?? {}) as { enabled?: boolean; loanEnabled?: boolean; clientId?: string; clientSecret?: string; loanClientId?: string; loanClientSecret?: string };
+  const loanHint = v.loanClientSecret ? `••••••••${v.loanClientSecret.slice(-4)}` : "";
   const enabled = v.enabled ?? true;
   const loanEnabled = v.loanEnabled ?? true;
   const hasSecret = !!v.clientSecret;
@@ -78,6 +80,32 @@ export default async function PaymentsAdmin({ searchParams }: PageProps<"/admin/
                 className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
               />
             </label>
+            <div className="grid gap-4 border-t border-slate-200 pt-4">
+              <div>
+                <div className="font-semibold">განვადების გასაღებები</div>
+                <p className="text-sm text-slate-500">ცარიელი = განვადებაც ზემოთ მითითებული ბარათის გასაღებებით მუშაობს.</p>
+              </div>
+              <label className="grid gap-1">
+                <span className="text-sm text-slate-500">განვადების Client ID</span>
+                <input
+                  name="loanClientId"
+                  defaultValue={v.loanClientId ?? ""}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+              </label>
+              <label className="grid gap-1">
+                <span className="text-sm text-slate-500">განვადების Secret Key</span>
+                <input
+                  name="loanClientSecret"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder={loanHint ? `შენახულია (${loanHint}) — შეცვლისთვის ჩაწერეთ ახალი` : "ჩაწერეთ Secret Key"}
+                  className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+              </label>
+            </div>
             <div>
               <button className="rounded-lg bg-[#ff5a00] px-5 py-2.5 font-semibold text-white hover:bg-[#e65100]">
                 შენახვა და კავშირის შემოწმება

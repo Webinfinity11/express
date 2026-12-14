@@ -31,7 +31,22 @@ export const ensurePaymentSchema = ensureSchema;
 /** პარამეტრები ადმინიდან (settings, key "_bog" — საიტის ტექსტებში არ ერევა და კლიენტს არ მიეწოდება) */
 export const BOG_SETTINGS_KEY = "_bog";
 /** loanEnabled — განვადება/ნაწილ-ნაწილ იმავე client_id/secret-ით (payment_method bog_loan + bnpl) */
-export type BogConfig = { enabled: boolean; loanEnabled: boolean; clientId: string; clientSecret: string };
+export type BogConfig = {
+  enabled: boolean;
+  loanEnabled: boolean;
+  clientId: string;
+  clientSecret: string;
+  /** განვადების ცალკე გასაღებები; ცარიელი = ბარათის გასაღებები გამოიყენება */
+  loanClientId: string;
+  loanClientSecret: string;
+};
+type Creds = { clientId: string; clientSecret: string };
+
+/** განვადების შეკვეთა → განვადების გასაღებები (თუ შევსებულია), სხვა შემთხვევაში ბარათის */
+export function bogCreds(c: BogConfig, loan = false): Creds {
+  if (loan && c.loanClientId && c.loanClientSecret) return { clientId: c.loanClientId, clientSecret: c.loanClientSecret };
+  return { clientId: c.clientId, clientSecret: c.clientSecret };
+}
 
 export async function getBogConfig(): Promise<BogConfig> {
   const [row] = await db.select().from(settings).where(eq(settings.key, BOG_SETTINGS_KEY));
@@ -41,6 +56,8 @@ export async function getBogConfig(): Promise<BogConfig> {
     loanEnabled: v.loanEnabled ?? true,
     clientId: (v.clientId || process.env.BOG_CLIENT_ID || "").trim(),
     clientSecret: (v.clientSecret || process.env.BOG_CLIENT_SECRET || "").trim(),
+    loanClientId: (v.loanClientId || "").trim(),
+    loanClientSecret: (v.loanClientSecret || "").trim(),
   };
 }
 
@@ -56,7 +73,8 @@ export async function bogEnabled() {
 export async function bogLoanEnabled() {
   try {
     const c = await getBogConfig();
-    return c.loanEnabled && !!c.clientId && !!c.clientSecret;
+    const k = bogCreds(c, true);
+    return c.loanEnabled && !!k.clientId && !!k.clientSecret;
   } catch {
     return false;
   }
@@ -77,13 +95,14 @@ export async function bogEnabledCached() {
   return bogEnabled();
 }
 
-let cached: { token: string; until: number; clientId: string } | null = null;
+const cache = new Map<string, { token: string; until: number }>();
 
-/** ტოკენის მიღება; cfg გადაეცემა „კავშირის შემოწმებისას“ ადმინიდან */
-export async function token(cfg?: BogConfig) {
-  const c = cfg ?? (await getBogConfig());
+/** ტოკენის მიღება; cfg გადაეცემა „კავშირის შემოწმებისას“ ადმინიდან (ქეშის გარეშე) */
+export async function token(cfg?: Creds, loan = false) {
+  const c = cfg ?? bogCreds(await getBogConfig(), loan);
   if (!c.clientId || !c.clientSecret) throw new Error("BOG client_id / secret არ არის მითითებული");
-  if (!cfg && cached && cached.clientId === c.clientId && cached.until > Date.now()) return cached.token;
+  const hit = cache.get(c.clientId);
+  if (!cfg && hit && hit.until > Date.now()) return hit.token;
   const res = await fetch(TOKEN_URL, {
     method: "POST",
     headers: {
@@ -97,7 +116,7 @@ export async function token(cfg?: BogConfig) {
   const data = (await res.json()) as { access_token: string; expires_in?: number };
   // expires_in ზოგჯერ წამებშია, ზოგჯერ timestamp — უსაფრთხოდ მაქს. 10 წუთი ვინახავთ
   const secs = typeof data.expires_in === "number" && data.expires_in < 86400 ? data.expires_in : 600;
-  cached = { clientId: c.clientId, token: data.access_token, until: Date.now() + Math.min(secs, 600) * 1000 - 30_000 };
+  cache.set(c.clientId, { token: data.access_token, until: Date.now() + Math.min(secs, 600) * 1000 - 30_000 });
   return data.access_token;
 }
 
@@ -150,7 +169,7 @@ export async function createBogOrder(o: {
       "Content-Type": "application/json",
       "Accept-Language": en ? "en" : "ka",
       "Idempotency-Key": crypto.randomUUID(),
-      Authorization: `Bearer ${await token()}`,
+      Authorization: `Bearer ${await token(undefined, o.method === "loan")}`,
     },
     body: JSON.stringify(body),
     cache: "no-store",
@@ -162,9 +181,9 @@ export async function createBogOrder(o: {
 
 type Receipt = { order_id: string; external_order_id?: string; order_status: { key: string } };
 
-export async function getBogReceipt(bogOrderId: string): Promise<Receipt> {
+export async function getBogReceipt(bogOrderId: string, loan = false): Promise<Receipt> {
   const res = await fetch(`${API}/receipt/${encodeURIComponent(bogOrderId)}`, {
-    headers: { Authorization: `Bearer ${await token()}`, "Accept-Language": "ka" },
+    headers: { Authorization: `Bearer ${await token(undefined, loan)}`, "Accept-Language": "ka" },
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`BOG receipt ${res.status}: ${await res.text()}`);
@@ -212,7 +231,7 @@ export async function syncBogOrder(bogOrderId: string) {
   await ensurePaymentSchema();
   const [order] = await db.select().from(orders).where(eq(orders.bogOrderId, bogOrderId));
   if (!order || order.paymentStatus === "refunded") return order ?? null;
-  const r = await getBogReceipt(bogOrderId);
+  const r = await getBogReceipt(bogOrderId, order.payment === "bog_loan");
   const key = r.order_status?.key;
   let next = order.paymentStatus;
   if (PAID.has(key)) next = "paid";

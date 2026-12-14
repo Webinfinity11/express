@@ -588,12 +588,17 @@ export async function saveBogSettings(form: FormData) {
   const stored = (row?.value ?? {}) as Record<string, unknown>;
   const clientId = String(form.get("clientId") ?? "").trim().slice(0, 200);
   const newSecret = String(form.get("clientSecret") ?? "").trim().slice(0, 500);
+  const loanClientId = String(form.get("loanClientId") ?? "").trim().slice(0, 200);
+  const newLoanSecret = String(form.get("loanClientSecret") ?? "").trim().slice(0, 500);
   const value = {
     enabled: form.get("enabled") === "on",
     loanEnabled: form.get("loanEnabled") === "on",
     clientId,
     // ცარიელი ველი = ძველი საიდუმლო გასაღები რჩება
     clientSecret: newSecret || (typeof stored.clientSecret === "string" ? stored.clientSecret : ""),
+    loanClientId,
+    // განვადების Client ID წაშლისას საიდუმლოც იშლება
+    loanClientSecret: loanClientId ? newLoanSecret || (typeof stored.loanClientSecret === "string" ? stored.loanClientSecret : "") : "",
   };
   await db
     .insert(settings)
@@ -604,8 +609,16 @@ export async function saveBogSettings(form: FormData) {
   let result = "saved";
   if (value.clientId && (value.clientSecret || current.clientSecret)) {
     try {
-      await bogToken({ ...value, clientSecret: value.clientSecret || current.clientSecret });
+      await bogToken({ clientId: value.clientId, clientSecret: value.clientSecret || current.clientSecret });
       result = "connected";
+      if (value.loanClientId) {
+        try {
+          await bogToken({ clientId: value.loanClientId, clientSecret: value.loanClientSecret });
+        } catch (e) {
+          console.error("[bog] loan test failed", e);
+          result = "loan-auth-failed";
+        }
+      }
     } catch (e) {
       console.error("[bog] test failed", e);
       result = "auth-failed";
