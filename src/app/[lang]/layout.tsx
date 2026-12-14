@@ -5,6 +5,7 @@ import { AdminEdit } from "@/components/AdminEdit";
 import { CartDrawer } from "@/components/CartDrawer";
 import { ChatButtons } from "@/components/ChatButtons";
 import { Footer } from "@/components/Footer";
+import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { Header } from "@/components/Header";
 import { ImageWatermark } from "@/components/ImageWatermark";
 import { ModalHost } from "@/components/ModalHost";
@@ -71,6 +72,7 @@ export default async function StoreLayout({ children, params }: LayoutProps<"/[l
               <Toast />
               <ImageWatermark />
               <AdminEdit />
+              <GoogleAnalytics />
             </StoreProvider>
           </CatalogProvider>
         </LangProvider>
