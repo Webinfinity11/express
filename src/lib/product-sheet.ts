@@ -22,6 +22,7 @@ const COLUMNS = [
   { key: "id", header: "ID", width: 8, help: "ავტომატურია, არ შეცვალოთ. ახალ პროდუქტს ცარიელი დაუტოვეთ." },
   { key: "name", header: "დასახელება", width: 38, required: true, help: "სავალდებულოა ახალი პროდუქტისთვის." },
   { key: "nameEn", header: "დასახელება (EN)", width: 38, help: "ინგლისური სახელი. ცარიელი = ქართული გამოჩნდება." },
+  { key: "slug", header: "ბმული (slug)", width: 30, text: true, help: "პროდუქტის ბმული საიტზე: emix.ge/products/<slug>. მხოლოდ ლათინური ასოები, ციფრები და ტირე. ცარიელი ახალ პროდუქტზე = დასახელებიდან ავტომატურად. შეცვლისას ძველი ბმული აღარ იმუშავებს." },
   { key: "sku", header: "SKU", width: 16, text: true, help: "პროდუქტის კოდი. ID-ის გარეშე პროდუქტი ამით იძებნება." },
   { key: "brand", header: "ბრენდი", width: 16, help: "მაგ. Franko" },
   { key: "category", header: "კატეგორია", width: 44, required: true, list: "category", help: "აირჩიეთ სიიდან. სავალდებულოა ახალი პროდუქტისთვის." },
@@ -70,6 +71,7 @@ const ENGLISH_HEADERS: [string, ColumnKey][] = [
 
 const CHANGE_LABELS: Record<string, string> = {
   name: "დასახელება",
+  slug: "ბმული (slug)",
   sku: "SKU",
   brand: "ბრენდი",
   categoryId: "კატეგორია",
@@ -126,6 +128,7 @@ function productToRow(p: Product, categoryPath: Map<number, ReturnType<typeof ca
   const row: Record<ColumnKey, string | number | null> = {
     id: p.id,
     name: p.name,
+    slug: p.slug,
     sku: p.sku,
     brand: p.brand,
     category: p.categoryId ? (categoryPath.get(p.categoryId)?.path ?? "") : "",
@@ -276,6 +279,8 @@ export async function parseWorkbook(data: ArrayBuffer): Promise<{ ok: true; rows
     byHeader.set(header, key);
     byHeader.set(`${header} (en)`, key);
   }
+  byHeader.set("slug", "slug");
+  byHeader.set("ბმული", "slug");
   const columnOf = new Map<number, ColumnKey>();
   const found = new Set<ColumnKey>();
   let duplicateHeader = "";
@@ -425,6 +430,8 @@ export function planImport(sheet: SheetRow[], existing: Product[], cats: Categor
   }
   const classToId = new Map(classes.flatMap((c) => [[classLabel(c).toLowerCase(), c.id], [c.code.toLowerCase(), c.id]] as const));
   const slugs = new Set(existing.map((p) => p.slug));
+  const slugOwner = new Map(existing.map((p) => [p.slug, p.id]));
+  const fileSlugs = new Set<string>();
   const usedIds = new Set<number>();
   const newSkus = new Set<string>();
 
@@ -482,6 +489,19 @@ export function planImport(sheet: SheetRow[], existing: Product[], cats: Categor
     if (!current && skuIsNumber) warnings.push(`SKU ${sku} რიცხვად არის შენახული, წინა ნულები შეიძლება დაკარგულია`);
     if (current && sku && !skuLostZeros && sku !== current.sku && existing.some((p) => p.sku === sku && p.id !== current!.id))
       warnings.push(`SKU ${sku} სხვა პროდუქტსაც აქვს`);
+
+    // ბმული: ცარიელი = არ იცვლება (ახალზე ავტომატური); ტირე არ დაიშვება, ბმული სავალდებულოა
+    if (cells.slug !== undefined) {
+      const slug = cells.slug === CLEAR ? "" : slugify(cells.slug);
+      if (!slug) errors.push("ბმული (slug) არასწორია: გამოიყენეთ ლათინური ასოები, ციფრები და ტირე");
+      else if (fileSlugs.has(slug)) errors.push(`ბმული „${slug}“ ფაილში ორჯერ გვხვდება`);
+      else if (slugOwner.has(slug) && slugOwner.get(slug) !== current?.id) errors.push(`ბმული „${slug}“ უკვე სხვა პროდუქტს აქვს`);
+      else {
+        fileSlugs.add(slug);
+        values.slug = slug;
+        if (slug !== cells.slug) warnings.push(`ბმული ჩაიწერება ასე: ${slug}`);
+      }
+    }
 
     text("brand", "brand", 80, "ბრენდი");
     text("label", "label", 120, "იარლიყი");
@@ -660,10 +680,14 @@ export function planImport(sheet: SheetRow[], existing: Product[], cats: Categor
         });
     } else {
       const name = values.name!;
-      const root = slugify(name) || "item";
-      let slug = root;
-      for (let n = 2; slugs.has(slug); n++) slug = `${root}-${n}`;
+      let slug = values.slug ?? "";
+      if (!slug) {
+        const root = slugify(name) || "item";
+        slug = root;
+        for (let n = 2; slugs.has(slug) || fileSlugs.has(slug); n++) slug = `${root}-${n}`;
+      }
       slugs.add(slug);
+      fileSlugs.add(slug);
       const hasImages = (values.images?.length ?? 0) > 0;
       if (values.published === undefined) {
         values.published = hasImages;
