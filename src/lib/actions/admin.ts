@@ -590,6 +590,7 @@ export async function saveBogSettings(form: FormData) {
   const newSecret = String(form.get("clientSecret") ?? "").trim().slice(0, 500);
   const value = {
     enabled: form.get("enabled") === "on",
+    loanEnabled: form.get("loanEnabled") === "on",
     clientId,
     // ცარიელი ველი = ძველი საიდუმლო გასაღები რჩება
     clientSecret: newSecret || (typeof stored.clientSecret === "string" ? stored.clientSecret : ""),

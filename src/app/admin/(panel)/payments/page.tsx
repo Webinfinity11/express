@@ -24,8 +24,9 @@ export default async function PaymentsAdmin({ searchParams }: PageProps<"/admin/
   const sp = await searchParams;
   const r = sp.r;
   const [row] = await db.select().from(settings).where(eq(settings.key, BOG_SETTINGS_KEY));
-  const v = (row?.value ?? {}) as { enabled?: boolean; clientId?: string; clientSecret?: string };
+  const v = (row?.value ?? {}) as { enabled?: boolean; loanEnabled?: boolean; clientId?: string; clientSecret?: string };
   const enabled = v.enabled ?? true;
+  const loanEnabled = v.loanEnabled ?? true;
   const hasSecret = !!v.clientSecret;
   const secretHint = hasSecret ? `••••••••${v.clientSecret!.slice(-4)}` : "";
   const msg = typeof r === "string" ? MESSAGES[r] : undefined;
@@ -52,6 +53,10 @@ export default async function PaymentsAdmin({ searchParams }: PageProps<"/admin/
             <label className="flex items-center gap-2 font-semibold">
               <input type="checkbox" name="enabled" defaultChecked={enabled} className="size-4 accent-[#ff5a00]" />
               ბარათით გადახდა ჩართულია
+            </label>
+            <label className="flex items-center gap-2 font-semibold">
+              <input type="checkbox" name="loanEnabled" defaultChecked={loanEnabled} className="size-4 accent-[#ff5a00]" />
+              განვადება / ნაწილ-ნაწილ ჩართულია
             </label>
             <label className="grid gap-1">
               <span className="text-sm text-slate-500">Client ID</span>

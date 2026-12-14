@@ -140,6 +140,8 @@ export const cart: Record<string, string> = {
   "ბარათი, Apple Pay, Google Pay": "Card, Apple Pay, Google Pay",
   "Visa, Mastercard, Apple Pay და Google Pay — Flitt-ის დაცულ გვერდზე": "Visa, Mastercard, Apple Pay and Google Pay on the secure Flitt page",
   "განვადება — კრედო ბანკი": "Installment — Credo Bank",
+  "განვადება — საქართველოს ბანკი": "Installment — Bank of Georgia",
+  "განვადება ან ნაწილ-ნაწილ გადახდა საქართველოს ბანკის დაცულ გვერდზე": "Installment or pay in parts on the secure Bank of Georgia page",
   "კრედო ბანკი": "Credo Bank",
   "ონლაინ განვადება კრედო ბანკის დაცულ გვერდზე": "Online installment on the secure Credo Bank page",
 };

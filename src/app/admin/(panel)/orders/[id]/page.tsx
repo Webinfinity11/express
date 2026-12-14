@@ -40,7 +40,7 @@ export default async function OrderDetail({ params }: PageProps<"/admin/orders/[
         ] as [string, React.ReactNode][])
       : []),
     ...(credo != null ? ([["კრედოს სტატუსი", CREDO_STATUSES[credo] ?? `კოდი ${credo}`]] as [string, string][]) : []),
-    ...(order.bogOrderId && order.payment === "card" ? ([["BOG ID", <span key="bog" className="text-xs break-all">{order.bogOrderId}</span>]] as [string, React.ReactNode][]) : []),
+    ...(order.bogOrderId && (order.payment === "card" || order.payment === "bog_loan") ? ([["BOG ID", <span key="bog" className="text-xs break-all">{order.bogOrderId}</span>]] as [string, React.ReactNode][]) : []),
     ...(order.comment ? ([["კომენტარი", order.comment]] as [string, string][]) : []),
     ["თარიღი", order.createdAt.toLocaleString("ka-GE", { timeZone: "Asia/Tbilisi" })],
   ];

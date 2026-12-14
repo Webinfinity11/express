@@ -30,13 +30,15 @@ export const ensurePaymentSchema = ensureSchema;
 
 /** პარამეტრები ადმინიდან (settings, key "_bog" — საიტის ტექსტებში არ ერევა და კლიენტს არ მიეწოდება) */
 export const BOG_SETTINGS_KEY = "_bog";
-export type BogConfig = { enabled: boolean; clientId: string; clientSecret: string };
+/** loanEnabled — განვადება/ნაწილ-ნაწილ იმავე client_id/secret-ით (payment_method bog_loan + bnpl) */
+export type BogConfig = { enabled: boolean; loanEnabled: boolean; clientId: string; clientSecret: string };
 
 export async function getBogConfig(): Promise<BogConfig> {
   const [row] = await db.select().from(settings).where(eq(settings.key, BOG_SETTINGS_KEY));
   const v = (row?.value ?? {}) as Partial<BogConfig>;
   return {
     enabled: v.enabled ?? true,
+    loanEnabled: v.loanEnabled ?? true,
     clientId: (v.clientId || process.env.BOG_CLIENT_ID || "").trim(),
     clientSecret: (v.clientSecret || process.env.BOG_CLIENT_SECRET || "").trim(),
   };
@@ -49,6 +51,22 @@ export async function bogEnabled() {
   } catch {
     return false;
   }
+}
+
+export async function bogLoanEnabled() {
+  try {
+    const c = await getBogConfig();
+    return c.loanEnabled && !!c.clientId && !!c.clientSecret;
+  } catch {
+    return false;
+  }
+}
+
+export async function bogLoanEnabledCached() {
+  "use cache";
+  cacheTag("payments");
+  cacheLife("hours");
+  return bogLoanEnabled();
 }
 
 /** checkout გვერდისთვის (ქეშირებული; ადმინში შენახვისას updateTag("payments")) */
@@ -96,6 +114,8 @@ export async function createBogOrder(o: {
   origin: string;
   /** მომხმარებლის ენა: ბანკის გვერდის ენა და დაბრუნების მისამართი (/en/...) */
   lang?: "ka" | "en";
+  /** loan — ბანკის გვერდზე კლიენტი ირჩევს: განვადება ან ნაწილ-ნაწილ */
+  method?: "card" | "loan";
 }) {
   const en = o.lang === "en";
   const result = `${o.origin}${en ? "/en" : ""}/checkout/result?order=${encodeURIComponent(o.number)}`;
@@ -120,8 +140,9 @@ export async function createBogOrder(o: {
       fail: result,
     },
     ttl: 30,
-    // მხოლოდ ბარათით გადახდა (Apple/Google Pay და სხვა მეთოდები არ გამოიყენება)
-    payment_method: ["card"],
+    // ბარათი: მხოლოდ Visa/Mastercard. განვადება: ორივე ერთად, config.loan-ის გარეშე (ბანკის გვერდზე ირჩევს).
+    // მხოლოდ ერთი მათგანი config.loan-ის გარეშე ბანკი არ იღებს ("Invalid loan config")
+    payment_method: o.method === "loan" ? ["bog_loan", "bnpl"] : ["card"],
   };
   const res = await fetch(`${API}/ecommerce/orders`, {
     method: "POST",

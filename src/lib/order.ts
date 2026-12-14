@@ -2,7 +2,7 @@ import { CITIES, promoDiscount, shippingCost, type CatalogIndex, type City, type
 
 export type Delivery = "courier" | "pickup";
 // manual — ონლაინ გადახდა გამორთულია: ოპერატორი დაუკავშირდება
-export type Payment = "card" | "flitt" | "credo" | "manual";
+export type Payment = "card" | "bog_loan" | "flitt" | "credo" | "manual";
 
 export type OrderInput = {
   name: string;
@@ -23,6 +23,11 @@ export const PAYMENTS: Record<Payment, { title: string; text: string; logos?: { 
   card: {
     title: "ბარათით გადახდა",
     text: "Visa და Mastercard ბარათებით — საქართველოს ბანკის დაცულ გვერდზე",
+    logos: [{ src: "/images/payments/bog.svg", alt: "საქართველოს ბანკი", w: 40 }],
+  },
+  bog_loan: {
+    title: "განვადება — საქართველოს ბანკი",
+    text: "განვადება ან ნაწილ-ნაწილ გადახდა საქართველოს ბანკის დაცულ გვერდზე",
     logos: [{ src: "/images/payments/bog.svg", alt: "საქართველოს ბანკი", w: 40 }],
   },
   flitt: {
