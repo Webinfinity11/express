@@ -1,3 +1,5 @@
+import { packCards, readCards } from "../src/lib/catalog-pack";
+import { unpackCards } from "../src/lib/catalog-unpack";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { indexCatalog, shippingCost, toCatalogProduct, type Catalog, type Product } from "../src/lib/data";
@@ -75,4 +77,18 @@ test("an individual edit expires its ID, old/new slug and lists without expiring
   assert.ok(!tags.includes(ALL_PRODUCTS_TAG) && !tags.includes(CATALOG_STRUCTURE_TAG) && !tags.includes(productTag(8)));
   assert.ok(productSlugTag("ქართული-დასახელება".repeat(30)).length <= 256);
   assert.notEqual(productSlugTag("a"), productSlugTag("b"));
+});
+
+test("compressed cards round-trip across server and browser without exposing detail fields", () => {
+  const rows = [product(1, { name: "მაცივარი ❄️", price: 0, oldPrice: 349.99 }), product(2)];
+  const cards = packCards(rows);
+  const expected = rows.map(toCatalogProduct);
+  assert.deepEqual(readCards("ka", cards), expected);
+  assert.deepEqual(unpackCards(cards), expected);
+  assert.deepEqual(unpackCards(packCards([])), []);
+  const changed = packCards([product(1, { price: 49.99, inStock: false, ownInStock: false })]);
+  assert.equal(readCards("ka", changed)[0].price, 49.99);
+  assert.equal(readCards("ka", changed)[0].inStock, false);
+  assert.deepEqual(readCards("en", cards), expected);
+  assert.deepEqual(readCards("ka", cards), expected);
 });

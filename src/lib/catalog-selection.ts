@@ -8,7 +8,7 @@ export const isCartKey = (key: string) => key.split(":").length <= 2 && key.spli
 type Selection = { ids: string[] } | { query: string } | { category: string; exclude: string[] };
 
 /** Every public response is bounded; detail descriptions and image galleries never leave here. */
-export function selectCatalogProducts(catalog: Catalog, selection: Selection): CatalogProduct[] {
+export function selectCatalogProducts(catalog: Catalog<CatalogProduct>, selection: Selection): CatalogProduct[] {
   let selected;
   if ("ids" in selection) {
     const ids = new Set(selection.ids.slice(0, MAX_SELECTION));

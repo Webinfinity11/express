@@ -29,7 +29,9 @@ export function useLocalePath() {
 export function Link({ href, ...props }: ComponentProps<typeof NextLink>) {
   const lang = useLang();
   const h = typeof href === "string" ? localePath(lang, href) : href;
-  return <NextLink href={h} {...props} />;
+  // A visible grid or category menu shouldn't generate every linked page.
+  const catalogLink = typeof href === "string" && /^\/products?(?:[/?#]|$)/.test(href);
+  return <NextLink href={h} prefetch={catalogLink ? false : undefined} {...props} />;
 }
 
 /** useRouter, რომლის push/replace ენის პრეფიქსს თავად ამატებს */

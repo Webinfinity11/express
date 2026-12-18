@@ -1,8 +1,9 @@
 import "server-only";
+import { packCards, readCards } from "./catalog-pack";
 import { and, asc, eq } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { brands, categories, db, productVariants, products, shippingClasses } from "@/db";
-import { PLACEHOLDER_IMAGE, youtubeId, type Catalog, type Product, type ShipClass } from "@/lib/data";
+import { PLACEHOLDER_IMAGE, youtubeId, type Catalog, type CatalogProduct, type Product, type ShipClass } from "@/lib/data";
 import { ensureSchema } from "@/db/ensure";
 import type { Lang } from "@/i18n";
 import { ALL_PRODUCTS_TAG, CATALOG_STRUCTURE_TAG, CATALOG_TAG, productSlugTag, productTag } from "./catalog-tags";
@@ -23,8 +24,8 @@ async function getStructure() {
   return { cats, brandRows, classRows };
 }
 
-/** Full catalog for list pages and bounded API responses, never the shared layout. */
-export async function getCatalog(lang: Lang = "ka"): Promise<Catalog> {
+/** Only public cards enter the list cache. Detail pages keep their own tags. */
+export async function getPackedCatalog(lang: Lang) {
   "use cache";
   cacheLife("hours");
   cacheTag(CATALOG_TAG);
@@ -34,7 +35,13 @@ export async function getCatalog(lang: Lang = "ka"): Promise<Catalog> {
     db.select().from(products).where(eq(products.published, true)).orderBy(asc(products.sortOrder), asc(products.id)),
     db.select().from(productVariants).orderBy(asc(productVariants.sortOrder), asc(productVariants.id)),
   ]);
-  return mapCatalog(lang, structure, rows, variants);
+  const catalog = mapCatalog(lang, structure, rows, variants);
+  return { categories: catalog.categories, brands: catalog.brands, cards: packCards(catalog.products) };
+}
+
+export async function getCatalog(lang: Lang = "ka"): Promise<Catalog<CatalogProduct>> {
+  const { categories, brands, cards } = await getPackedCatalog(lang);
+  return { categories, brands, products: readCards(lang, cards) };
 }
 
 export async function getCatalogNavigation(lang: Lang): Promise<Omit<Catalog, "products">> {
@@ -84,12 +91,18 @@ function mapCatalog(
   };
 
   const logoOf = new Map(brandRows.filter((b) => b.logo && !b.logo.startsWith("/images/brands/")).map((b) => [b.name.trim().toLowerCase(), b.logo!]));
+  // Preserve the SQL ordering without scanning every variant for every product.
+  const grouped = new Map<number, typeof variants>();
+  for (const variant of variants) {
+    const group = grouped.get(variant.productId);
+    if (group) group.push(variant);
+    else grouped.set(variant.productId, [variant]);
+  }
   const list: Product[] = rows.map((p) => {
     const price = p.price;
     const oldPrice = p.oldPrice && p.oldPrice > price ? p.oldPrice : price;
     const gallery = p.images.length ? p.images : [PLACEHOLDER_IMAGE];
-    const vs = variants
-      .filter((v) => v.productId === p.id)
+    const vs = (grouped.get(p.id) ?? [])
       .map((v) => {
         const vPrice = v.price ?? price;
         const vOld = v.oldPrice && v.oldPrice > vPrice ? v.oldPrice : v.price == null ? oldPrice : vPrice;

@@ -34,18 +34,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         out.push(entry(categoryHref(c.id), { changeFrequency: "weekly", priority: 0.8, ...(s.sitemap.images && c.image && { images: [abs(c.image)] }) }));
 
   if (s.sitemap.products && !s.types.product.noindex) {
-    const updated = new Map(
-      (await db.select({ slug: products.slug, updatedAt: products.updatedAt }).from(products).where(eq(products.published, true))).map((r) => [r.slug, r.updatedAt]),
+    const details = new Map(
+      (await db.select({ slug: products.slug, updatedAt: products.updatedAt, images: products.images }).from(products).where(eq(products.published, true))).map((r) => [r.slug, r]),
     );
     for (const p of catalog.products) {
       if (skip(p.slug, "product", overrides.products[p.slug])) continue;
       if (s.sitemap.excludeOutOfStock && !p.inStock) continue;
       out.push(
         entry(productHref(p), {
-          lastModified: updated.get(p.slug),
+          lastModified: details.get(p.slug)?.updatedAt,
           changeFrequency: "weekly",
           priority: 0.7,
-          ...(s.sitemap.images && { images: p.gallery.filter((g) => !g.endsWith("/logo.webp")).slice(0, 5).map(abs) }),
+          ...(s.sitemap.images && { images: (details.get(p.slug)?.images ?? []).filter((g) => !g.endsWith("/logo.webp")).slice(0, 5).map(abs) }),
         }),
       );
     }

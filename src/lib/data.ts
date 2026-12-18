@@ -55,7 +55,7 @@ export type CatalogProduct = Pick<Product, "id" | "slug" | "sku" | "name" | "lab
   variants: Pick<Variant, "id" | "name" | "colorHex" | "sku" | "price" | "oldPrice" | "image" | "inStock">[];
 };
 
-export function toCatalogProduct(p: Product): CatalogProduct {
+export function toCatalogProduct(p: CatalogProduct): CatalogProduct {
   return {
     id: p.id, slug: p.slug, sku: p.sku, name: p.name, label: p.label, category: p.category,
     brand: p.brand, brandLogo: p.brandLogo, price: p.price, oldPrice: p.oldPrice, image: p.image,

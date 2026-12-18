@@ -9,7 +9,8 @@ import { PriceFilter } from "@/components/shop/PriceFilter";
 import { FILTER_KEYS, attrKey, computeAttrGroups, normVal } from "@/lib/filter-attrs";
 import { useCatalog } from "@/context/CatalogContext";
 import { useStore } from "@/context/StoreContext";
-import { categoryHref, money, type CatalogProduct } from "@/lib/data";
+import { unpackCards } from "@/lib/catalog-unpack";
+import { categoryHref, money } from "@/lib/data";
 import { normSearch } from "@/lib/search-norm";
 import { Link, useLang, useT } from "@/i18n/client";
 
@@ -71,7 +72,8 @@ function serialize(f: Filters, PRICE_MAX: number, PRICE_MIN: number) {
   return p.toString();
 }
 
-export function Shop({ products: RAW_PRODUCTS }: { products: CatalogProduct[] }) {
+export function Shop({ cards }: { cards: string }) {
+  const RAW_PRODUCTS = useMemo(() => unpackCards(cards), [cards]);
   const router = useRouter();
   const t = useT();
   const lang = useLang();
