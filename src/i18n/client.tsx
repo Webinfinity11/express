@@ -3,7 +3,7 @@
 import NextLink from "next/link";
 import { useRouter as useNextRouter } from "next/navigation";
 import { createContext, useContext, useMemo, type ComponentProps } from "react";
-import { getT, localePath, type Lang, type T } from "./index";
+import { getT, isCatalogPath, localePath, type Lang, type T } from "./index";
 
 const LangContext = createContext<Lang>("ka");
 
@@ -30,7 +30,7 @@ export function Link({ href, ...props }: ComponentProps<typeof NextLink>) {
   const lang = useLang();
   const h = typeof href === "string" ? localePath(lang, href) : href;
   // A visible grid or category menu shouldn't generate every linked page.
-  const catalogLink = typeof href === "string" && /^\/products?(?:[/?#]|$)/.test(href);
+  const catalogLink = isCatalogPath(typeof h === "string" ? h : h.pathname ?? "");
   return <NextLink href={h} prefetch={catalogLink ? false : undefined} {...props} />;
 }
 

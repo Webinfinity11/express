@@ -24,7 +24,7 @@ export function CartView() {
   const [couponError, setCouponError] = useState("");
   const [couponBusy, setCouponBusy] = useState(false);
 
-  const recommended = useRecommendations("", entries.map(([, , l]) => l.product.id));
+  const { sectionRef, products: recommended } = useRecommendations("", entries.map(([, , l]) => l.product.id));
 
   if (!store.ready) return <main id="main" className="wrap internal-main cart-page"><StoreLoading /></main>;
 
@@ -223,7 +223,7 @@ export function CartView() {
         </div>
       )}
 
-      <section className="related-section cart-related" aria-labelledby="cartRelatedTitle">
+      <section ref={sectionRef} className="related-section cart-related" aria-labelledby="cartRelatedTitle">
         <div className="section-heading">
           <h2 id="cartRelatedTitle">{t("კიდევ უფრო მეტი კომფორტი")}</h2>
           <Link className="text-link" href="/products">

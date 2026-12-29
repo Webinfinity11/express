@@ -45,3 +45,7 @@ export function stripLang(path: string): string {
 
 /** ორივე ენის ფასის ფორმატი */
 export const LOCALE: Record<Lang, string> = { ka: "ka-GE", en: "en-GB" };
+
+export function isCatalogPath(path: string) {
+  return /^\/products?(?:[/?#]|$)/.test(stripLang(path));
+}

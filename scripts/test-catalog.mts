@@ -92,3 +92,13 @@ test("compressed cards round-trip across server and browser without exposing det
   assert.deepEqual(readCards("en", cards), expected);
   assert.deepEqual(readCards("ka", cards), expected);
 });
+
+import { isCatalogPath } from "../src/i18n/index";
+test("catalog prefetch guard handles both localized and plain links", () => {
+  for (const path of ["/products", "/en/products?category=kitchen", "/en/product/42", "/product/42", "/products#grid"]) {
+    assert.equal(isCatalogPath(path), true, path);
+  }
+  for (const path of ["/en", "/cart", "/products-news", "/en/contact", "/api/products"]) {
+    assert.equal(isCatalogPath(path), false, path);
+  }
+});

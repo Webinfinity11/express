@@ -27,7 +27,7 @@ export function ProductView({ p }: { p: Product }) {
   };
   const { addToCart, isFavorite, toggleFavorite, city, openModal, showToast } = useStore();
   const { categoryName, content, registerProducts } = useCatalog();
-  const products = useRecommendations(p.category, [p.id]);
+  const { sectionRef, products } = useRecommendations(p.category, [p.id]);
   useEffect(() => { registerProducts([p]); }, [p, registerProducts]);
   const ship = content.shipping;
   // ვარიაცია (ფერი): ფასი, SKU, მარაგი და მთავარი ფოტო მისგან მოდის
@@ -417,7 +417,7 @@ export function ProductView({ p }: { p: Product }) {
         </div>
       </section>
 
-      <section className="related-section">
+      <section ref={sectionRef} className="related-section">
         <div className="section-heading">
           <h2>{t("შეიძლება მოგეწონოთ")}</h2>
           <Link className="text-link" href="/products">
